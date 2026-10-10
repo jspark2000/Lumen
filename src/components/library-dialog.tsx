@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -36,17 +37,29 @@ export default function LibraryDialog({
     <Modal
       title="라이브러리"
       onClose={onClose}
-      className="library-modal"
+      className="library-modal w-142.5"
       icon={<Library size={22} />}
     >
-      <div className="library-body">
-        <Tabs defaultValue="local" className="library-sources">
-          <TabsList className="library-tabs" aria-label="라이브러리 출처">
+      <div className="library-body p-[23px] overflow-auto">
+        <Tabs defaultValue="local" className="library-sources gap-4">
+          <TabsList
+            className={cn(
+              "library-tabs w-full bg-reader",
+              "[&_[data-slot='tabs-trigger']]:text-[12px] [&_[data-slot='tabs-trigger']]:text-subtle",
+              "[&_[data-state='active']]:bg-background [&_[data-state='active']]:text-foreground",
+            )}
+            aria-label="라이브러리 출처"
+          >
             <TabsTrigger value="local">로컬</TabsTrigger>
             <TabsTrigger value="zotero">Zotero</TabsTrigger>
           </TabsList>
           <TabsContent value="local">
-            <div className="library-search">
+            <div
+              className={cn(
+                "library-search flex gap-[9px] items-center py-[11px] px-3 text-[#a3a3a3] border border-solid border-[#e0e0e0] rounded-[6px] mb-4.5",
+                "[&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[11px] [&_input]:min-w-0",
+              )}
+            >
               <Search size={17} />
               <input
                 aria-label="라이브러리 검색"
@@ -56,7 +69,12 @@ export default function LibraryDialog({
               />
             </div>
             <button
-              className="upload-zone"
+              className={cn(
+                "upload-zone flex items-center justify-center p-3 w-full border border-solid border-border rounded-[7px] bg-background text-subtle gap-2 mb-4",
+                "[&:hover]:bg-accent",
+                "[&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-[#8e8e8e]",
+                "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
+              )}
               title="PDF 파일 선택 · 최대 100MB"
               onClick={onUpload}
             >
@@ -68,11 +86,18 @@ export default function LibraryDialog({
                 .toLowerCase()
                 .includes(search.toLowerCase())) && (
               <button
-                className="library-paper"
+                className={cn(
+                  "library-paper border-0 flex w-full gap-[13px] items-center py-3.5 px-2.5 text-left border-b-1 border-solid border-b-border rounded-[5px]",
+                  "[&:hover]:bg-accent",
+                  "[&_>_span:nth-child(2)]:min-w-0",
+                  "[&_strong]:block [&_strong]:text-foreground [&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-ellipsis [&_strong]:overflow-hidden [&_strong]:whitespace-nowrap [&_strong]:max-w-95",
+                  "[&_>_svg]:ml-auto [&_>_svg]:text-[#9f9f9f]",
+                  "mobile:[&_strong]:max-w-[235px]",
+                )}
                 title="Vaswani et al. · 2017 · 예제 논문"
                 onClick={onDemo}
               >
-                <span className="library-file-icon">
+                <span className="library-file-icon w-7 h-7 grid place-items-center text-[#a0a0a0]">
                   <FileText size={21} />
                 </span>
                 <span>
@@ -93,12 +118,19 @@ export default function LibraryDialog({
               )
               .map((paper) => (
                 <button
-                  className="library-paper"
+                  className={cn(
+                    "library-paper border-0 flex w-full gap-[13px] items-center py-3.5 px-2.5 text-left border-b-1 border-solid border-b-border rounded-[5px]",
+                    "[&:hover]:bg-accent",
+                    "[&_>_span:nth-child(2)]:min-w-0",
+                    "[&_strong]:block [&_strong]:text-foreground [&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-ellipsis [&_strong]:overflow-hidden [&_strong]:whitespace-nowrap [&_strong]:max-w-95",
+                    "[&_>_svg]:ml-auto [&_>_svg]:text-[#9f9f9f]",
+                    "mobile:[&_strong]:max-w-[235px]",
+                  )}
                   key={paper.id}
                   title={`${paper.name} · ${(paper.size / 1024 / 1024).toFixed(1)} MB · ${new Date(paper.updatedAt).toLocaleDateString("ko-KR")}`}
                   onClick={() => onLocal(paper)}
                 >
-                  <span className="library-file-icon">
+                  <span className="library-file-icon w-7 h-7 grid place-items-center text-[#a0a0a0]">
                     <FileText size={21} />
                   </span>
                   <span>

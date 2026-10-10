@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 
 import {
   createContext,
@@ -92,7 +93,10 @@ function TranslationVisual({
 
   return (
     <span
-      className="translation-visual"
+      className={cn(
+        "translation-visual block relative w-full min-h-6 break-inside-avoid break-after-avoid mt-[0.8em] mr-auto mb-[0.4em] ml-auto",
+        "[&_canvas]:block [&_canvas]:w-full [&_canvas]:h-auto",
+      )}
       data-translation-visual={figure.id}
       data-visual-status={status}
       data-wide={wide || undefined}
@@ -102,12 +106,12 @@ function TranslationVisual({
     >
       <canvas ref={canvasRef} aria-hidden="true" />
       {status === "loading" && (
-        <span className="translation-visual-loading">
-          <LoaderCircle size={16} className="spin" />
+        <span className="translation-visual-loading absolute inset-0 grid place-items-center text-[#a3a3a3]">
+          <LoaderCircle size={16} className="spin animate-reader-spin" />
         </span>
       )}
       {status === "error" && (
-        <span className="translation-visual-error">
+        <span className="translation-visual-error block text-[#727272] text-center text-[0.9em]">
           {figure.label} 원본을 표시할 수 없습니다.
         </span>
       )}

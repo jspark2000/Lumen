@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import {
   memo,
   useCallback,
@@ -132,27 +133,54 @@ function TranslationPage({
 
   return (
     <section
-      className="translation-page"
+      className={cn(
+        "translation-page relative shrink-0 flex flex-col bg-white rounded-[3px] shadow-reader overflow-hidden",
+        "[&_.page-toolbar]:shrink-0 [&_.page-toolbar]:bg-white [&_.page-toolbar]:border-[#eeeeee]",
+        "[&[data-compact]_.translation-page-label_small]:hidden",
+        "[&_.translation-scroll]:h-full [&_.translation-scroll]:pt-[var(--paper-top)] [&_.translation-scroll]:pr-[var(--paper-right)] [&_.translation-scroll]:pb-[var(--paper-bottom)] [&_.translation-scroll]:pl-[var(--paper-left)]",
+        "[&_.translation-scroll]:overscroll-auto",
+        "[&_.translation-scroll]:[scrollbar-gutter:stable]",
+        "[&_.translation-scroll.translation-empty]:flex [&_.translation-scroll.translation-empty]:flex-col [&_.translation-scroll.translation-empty]:items-center [&_.translation-scroll.translation-empty]:justify-center",
+        "[&_.translation-scroll.translation-empty]:p-6",
+        "[&_.translation-skeleton_div]:h-[calc(10px_*_var(--paper-scale))] [&_.translation-skeleton_div]:mb-[calc(12px_*_var(--paper-scale))]",
+        "[&_.translation-bottom]:h-8 [&_.translation-bottom]:py-0 [&_.translation-bottom]:px-5 [&_.translation-bottom]:shrink-0 [&_.translation-bottom]:border-[#f0f0f0]",
+      )}
       data-translation-page={number}
       data-compact={width < 400 || undefined}
       aria-label={`${number}페이지 한국어 번역`}
       style={{ width: `var(--translation-width, ${width}px)` }}
     >
-      <header className="page-toolbar">
-        <span className="translation-page-label">
+      <header
+        className={cn(
+          "page-toolbar border-0 h-10 flex justify-between items-center py-0 px-[17px] bg-white border-b-1 border-solid border-b-[#eeeeee] text-[#a4a4a4] gap-2.5",
+          "tablet:py-0 tablet:px-2.5",
+        )}
+      >
+        <span
+          className={cn(
+            "translation-page-label flex items-center gap-[7px] text-[#727272] text-[10px]",
+            "[&_small]:ml-[7px] [&_small]:text-[8px] [&_small]:text-[#919191]",
+          )}
+        >
           <Languages size={14} />
           한국어 번역 <small>PAGE {String(number).padStart(2, "0")}</small>
         </span>
-        <div className="translation-page-actions">
+        <div className="translation-page-actions flex items-center gap-[3px]">
           {pending ? (
             <>
-              <span className="translation-page-status" role="status">
-                <LoaderCircle size={13} className="spin" />
+              <span
+                className={cn(
+                  "translation-page-status flex items-center gap-1 whitespace-nowrap text-[#727272] text-[9px] mr-1",
+                  "[&.completed]:text-[#648b78]",
+                )}
+                role="status"
+              >
+                <LoaderCircle size={13} className="spin animate-reader-spin" />
                 번역 중
               </span>
               <Button
                 variant="ghost"
-                className="translation-stop-button"
+                className="translation-stop-button h-6 py-0 px-1.5 text-[9px] text-[#727272]"
                 onClick={onCancel}
                 aria-label={`${number}페이지 번역 중단`}
               >
@@ -162,7 +190,11 @@ function TranslationPage({
           ) : text && !error ? (
             <>
               <span
-                className="translation-page-status completed"
+                className={cn(
+                  "translation-page-status flex items-center gap-1 whitespace-nowrap text-[#727272] text-[9px] mr-1",
+                  "[&.completed]:text-[#648b78]",
+                  "completed",
+                )}
                 role="status"
                 title={
                   outdated
@@ -176,7 +208,10 @@ function TranslationPage({
               <Button
                 variant="ghost"
                 size="icon"
-                className="translation-tool-button"
+                className={cn(
+                  "translation-tool-button h-6 w-6 rounded-[4px] text-[#727272]",
+                  "[&:hover]:bg-[#f0f1f2] [&:hover]:text-[#303030]",
+                )}
                 onClick={() => onCopy(copyTranslation(text))}
                 aria-label={`${number}페이지 번역 복사`}
                 title="번역 복사"
@@ -186,7 +221,10 @@ function TranslationPage({
               <Button
                 variant="ghost"
                 size="icon"
-                className="translation-tool-button"
+                className={cn(
+                  "translation-tool-button h-6 w-6 rounded-[4px] text-[#727272]",
+                  "[&:hover]:bg-[#f0f1f2] [&:hover]:text-[#303030]",
+                )}
                 onClick={() => onTranslate(number, true)}
                 disabled={disabled}
                 aria-label={`${number}페이지 다시 번역하기`}
@@ -199,7 +237,10 @@ function TranslationPage({
           <Button
             variant="ghost"
             size="icon"
-            className="translation-tool-button"
+            className={cn(
+              "translation-tool-button h-6 w-6 rounded-[4px] text-[#727272]",
+              "[&:hover]:bg-[#f0f1f2] [&:hover]:text-[#303030]",
+            )}
             onClick={onClose}
             aria-label="번역 비교 닫기"
             title="번역 비교 닫기"
@@ -208,9 +249,21 @@ function TranslationPage({
           </Button>
         </div>
       </header>
-      <div className="translation-canvas" style={paperStyle}>
+      <div
+        className="translation-canvas relative shrink-0 bg-white"
+        style={paperStyle}
+      >
         <div
-          className={`translation-scroll ${!body && !pending ? "translation-empty" : ""}`}
+          className={cn(
+            "translation-scroll flex-1 min-h-0 overflow-auto p-[23px]",
+            !body && !pending
+              ? cn(
+                  "translation-empty",
+                  "[&_.panel-empty]:p-0",
+                  "[&_.inline-error]:shrink-0 [&_.inline-error]:mt-5",
+                )
+              : "",
+          )}
           tabIndex={0}
           aria-label={`${number}페이지 번역 본문`}
         >
@@ -218,7 +271,33 @@ function TranslationPage({
             <div aria-hidden="true" />
           ) : body ? (
             <article
-              className={`translation-paper ${format.hasTitle || (!layout && number === 1) ? "has-paper-title" : ""}`}
+              className={cn(
+                "translation-paper",
+                "[&_.markdown_>_p:has(.translation-visual[data-wide])]:[column-span:all]",
+                "[&_.markdown]:font-serif [&_.markdown]:text-[calc(var(--font-translation)_*_var(--paper-scale))] [&_.markdown]:text-[#252525] [&_.markdown]:text-justify [&_.markdown]:break-normal [&_.markdown]:columns-[var(--paper-columns)]",
+                "[&_.markdown]:gap-x-[1.8em]",
+                "[&_.markdown]:[orphans:3]",
+                "[&_.markdown]:[widows:3]",
+                "[&_.markdown]:leading-[1.55]",
+                "[&.translation-paper_.markdown_p]:mt-0 [&.translation-paper_.markdown_p]:mr-0 [&.translation-paper_.markdown_p]:mb-[0.8em] [&.translation-paper_.markdown_p]:ml-0",
+                "[&_.markdown_:is(h1,_h2,_h3,_h4)]:text-[#252525] [&_.markdown_:is(h1,_h2,_h3,_h4)]:text-[1.14em] [&_.markdown_:is(h1,_h2,_h3,_h4)]:font-bold [&_.markdown_:is(h1,_h2,_h3,_h4)]:mt-[1.4em]",
+                "[&_.markdown_:is(h1,_h2,_h3,_h4)]:mr-0 [&_.markdown_:is(h1,_h2,_h3,_h4)]:mb-[0.55em] [&_.markdown_:is(h1,_h2,_h3,_h4)]:ml-0 [&_.markdown_:is(h1,_h2,_h3,_h4)]:break-after-avoid [&_.markdown_:is(h1,_h2,_h3,_h4)]:leading-[1.5]",
+                "[&_.markdown_:is(h1,_h2,_h3,_h4):first-child]:mt-0",
+                "[&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:border-0 [&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:text-[1.7em] [&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:text-center",
+                "[&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:border-t-[2px] [&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:border-t-[#252525] [&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:border-b-1",
+                "[&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:border-solid [&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:border-b-[#252525] [&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:py-[0.7em]",
+                "[&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:px-0 [&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:mb-[2.4em]",
+                "[&.has-paper-title_.markdown_>_:is(h1,_h2):first-child]:[column-span:all]",
+                "[&_.markdown_strong]:text-[#252525]",
+                "[&_.markdown_table]:border-0 [&_.markdown_table]:my-[1em] [&_.markdown_table]:mx-0 [&_.markdown_table]:border-t-1 [&_.markdown_table]:border-t-[#252525] [&_.markdown_table]:border-b-1",
+                "[&_.markdown_table]:border-solid [&_.markdown_table]:border-b-[#252525] [&_.markdown_table]:break-inside-avoid",
+                "[&_.markdown_:is(th,_td)]:py-[0.4em] [&_.markdown_:is(th,_td)]:px-[0.6em] [&_.markdown_:is(th,_td)]:text-[#252525] [&_.markdown_:is(th,_td)]:bg-transparent [&_.markdown_:is(th,_td)]:border-0",
+                "[&_.markdown_:is(th,_td)]:border-b-1 [&_.markdown_:is(th,_td)]:border-solid [&_.markdown_:is(th,_td)]:border-b-[#e5e5e5]",
+                "[&_.markdown_.katex-display]:my-[0.9em]! [&_.markdown_.katex-display]:mx-0! [&_.markdown_.katex-display]:py-[0.25em]! [&_.markdown_.katex-display]:px-0! [&_.markdown_.katex-display]:break-inside-avoid!",
+                format.hasTitle || (!layout && number === 1)
+                  ? "has-paper-title"
+                  : "",
+              )}
               lang="ko"
               data-columns={format.columns}
             >
@@ -226,7 +305,11 @@ function TranslationPage({
             </article>
           ) : pending ? (
             <div
-              className="translation-skeleton"
+              className={cn(
+                "translation-skeleton",
+                "[&_div]:bg-[#f0f0f0] [&_div]:h-[11px] [&_div]:rounded-[3px] [&_div]:mb-3 [&_div]:animate-[reader-pulse_1.5s_infinite]",
+                "[&_div:nth-child(3n)]:w-[75%] [&_div:nth-child(3n)]:mb-[27px]",
+              )}
               aria-label="번역을 준비하고 있습니다"
             >
               {Array.from({ length: 15 }, (_, i) => (
@@ -234,7 +317,16 @@ function TranslationPage({
               ))}
             </div>
           ) : (
-            <div className="panel-empty">
+            <div
+              className={cn(
+                "panel-empty text-center pt-[75px] pr-0 pb-7.5 pl-0 text-[#a8a8a8]",
+                "[&_h3]:text-[#898989] [&_h3]:text-[18px] [&_h3]:font-normal [&_h3]:mt-0 [&_h3]:mr-0 [&_h3]:mb-[15px] [&_h3]:ml-0 [&_h3]:tracking-[-0.4px] [&_h3]:leading-[1.65]",
+                "[&_p]:text-[#acacac] [&_p]:text-[10px] [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-[25px] [&_p]:ml-0 [&_p]:leading-[1.9]",
+                "[&_.primary-button]:text-[10px]",
+                "[&_.primary-button_>_span]:text-[8px] [&_.primary-button_>_span]:opacity-60 [&_.primary-button_>_span]:ml-1",
+                "mobile:pt-12.5",
+              )}
+            >
               <Button disabled={disabled} onClick={() => onTranslate(number)}>
                 <Languages size={15} />
                 {number}페이지 번역하기
@@ -242,7 +334,14 @@ function TranslationPage({
             </div>
           )}
           {error && (
-            <div className="inline-error" role="alert">
+            <div
+              className={cn(
+                "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
+                "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                "dark:bg-[#392e2b] dark:border-[#584237]",
+              )}
+              role="alert"
+            >
               {error}
               <button
                 disabled={disabled}
@@ -253,15 +352,28 @@ function TranslationPage({
             </div>
           )}
         </div>
-        <span className="translation-folio" aria-hidden="true">
+        <span
+          className="translation-folio absolute bottom-[2.5%] left-[50%] -translate-x-1/2 font-serif text-[calc(12px_*_var(--paper-scale))] text-[#727272] pointer-events-none"
+          aria-hidden="true"
+        >
           {number}
         </span>
       </div>
-      <footer className="translation-bottom">
+      <footer
+        className={cn(
+          "translation-bottom border-0 border-t-1 border-solid border-t-border text-[8px] text-[#a4a4a4] py-[15px] px-4.5 flex gap-[5px] items-center justify-between",
+          "[&_span]:flex [&_span]:items-center [&_span]:gap-1",
+          "[&_button]:flex [&_button]:items-center [&_button]:gap-1",
+        )}
+      >
         <span>{number}</span>
       </footer>
       <div
-        className="translation-width-handle"
+        className={cn(
+          "translation-width-handle absolute right-0 top-0 bottom-0 w-2.5 grid place-items-center text-[#a3a3a3] cursor-col-resize touch-none select-none z-3 outline-none",
+          "[&:hover]:bg-[#62666e12] [&:hover]:text-[#62666e] [&:hover]:shadow-[inset_-2px_0_#62666e]",
+          "[&:focus-visible]:bg-[#62666e12] [&:focus-visible]:text-[#62666e] [&:focus-visible]:shadow-[inset_-2px_0_#62666e]",
+        )}
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"

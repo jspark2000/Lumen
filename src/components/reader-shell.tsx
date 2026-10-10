@@ -1,4 +1,10 @@
 "use client";
+import {
+  documentLoadingClassName,
+  secondaryButtonClassName,
+  iconButtonClassName,
+  primaryButtonClassName,
+} from "./reader-styles";
 
 import dynamic from "next/dynamic";
 import NextImage from "next/image";
@@ -43,7 +49,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import clsx from "clsx";
+import { cn } from "@/lib/utils";
 import type { ViewerHandle } from "./pdf-viewer";
 import type {
   AIRequest,
@@ -92,8 +98,8 @@ import {
 const PdfViewer = dynamic(() => import("./pdf-viewer"), {
   ssr: false,
   loading: () => (
-    <div className="document-loading">
-      <LoaderCircle className="spin" size={28} />
+    <div className={documentLoadingClassName}>
+      <LoaderCircle className="spin animate-reader-spin" size={28} />
       <p>리더를 준비하고 있어요</p>
     </div>
   ),
@@ -106,14 +112,33 @@ const demo: PaperSource = {
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={clsx("brand", compact && "compact")}>
-      <span className="brand-mark">
+    <div
+      className={cn(
+        "brand flex gap-2 items-center text-[#333333] font-serif text-[30px] font-medium tracking-[-1.6px]",
+        "[&.compact]:text-[0]",
+        "dark:text-[#cacaca]",
+        compact && "compact",
+      )}
+    >
+      <span
+        className={cn(
+          "brand-mark relative inline-flex w-7 h-[29px] text-primary items-center -rotate-17",
+          "[&_>_svg:first-child]:[fill:#9b9b9b]",
+          "[&_>_svg:first-child]:[stroke:#9b9b9b]",
+        )}
+      >
         <Moon size={23} strokeWidth={1.5} />
-        <Sparkles size={10} className="brand-star" />
+        <Sparkles
+          size={10}
+          className={cn(
+            "brand-star absolute top-[1px] right-[-2px] rotate-17",
+            "[fill:var(--purple)]",
+          )}
+        />
       </span>
       {!compact && (
         <span>
-          lumen<span className="brand-dot">.</span>
+          lumen<span className="brand-dot text-primary">.</span>
         </span>
       )}
     </div>
@@ -259,7 +284,7 @@ export default function ReaderShell() {
     <>
       <input
         ref={inputRef}
-        className="visually-hidden"
+        className="visually-hidden sr-only"
         aria-label="PDF 파일 선택"
         type="file"
         accept="application/pdf,.pdf"
@@ -275,7 +300,15 @@ export default function ReaderShell() {
         toast={toast}
       />
       {notice && (
-        <div className="toast" role="status">
+        <div
+          className={cn(
+            "toast fixed left-[50%] bottom-7.5 -translate-x-1/2 flex items-center gap-[9px] py-[13px] px-[17px] bg-[#4a4a4a] text-white z-200 rounded-[8px] shadow-[0_5px_25px_#2a2a2a30] text-[11px]",
+            "max-w-[calc(100%_-_30px)] leading-[1.7]",
+            "[&_>_svg]:text-[#c8c8c8]",
+            "[&_button]:flex [&_button]:text-[#bbbbbb] [&_button]:ml-3",
+          )}
+          role="status"
+        >
           <Sparkles size={16} />
           {notice}
           <button onClick={() => setNotice("")} aria-label="알림 닫기">
@@ -1017,10 +1050,17 @@ function Workspace({
 
   return (
     <main
-      className={clsx(
-        "reader-app",
-        !sidebar && "sidebar-hidden",
-        !rightOpen && "right-hidden",
+      className={cn(
+        "reader-app h-[100dvh] w-full grid grid-cols-[var(--sidebar-width)_minmax(0,_1fr)]",
+        "mobile:grid-cols-[minmax(0,_1fr)]",
+        !sidebar &&
+          cn(
+            "sidebar-hidden grid-cols-[minmax(0,_1fr)]",
+            "[&_>_.sidebar]:hidden",
+            "mobile:[&_.breadcrumb_>_.brand]:hidden",
+          ),
+        !rightOpen &&
+          cn("right-hidden", "[&_.reader-columns]:grid-cols-[minmax(0,_1fr)]"),
       )}
       onDragEnter={(event) => {
         if (event.dataTransfer.types.includes("Files")) {
@@ -1047,66 +1087,136 @@ function Workspace({
         void onDrop(event.dataTransfer.files[0]);
       }}
     >
-      <aside className="sidebar">
-        <div className="sidebar-brand-row">
+      <aside
+        className={cn(
+          "sidebar border-0 flex flex-col bg-secondary border-r-1 border-solid border-r-border overflow-hidden min-h-0",
+          "mobile:hidden",
+        )}
+      >
+        <div
+          className={cn(
+            "sidebar-brand-row h-[73px] flex items-center justify-between py-0 px-[23px]",
+            "compact-screen:py-0 compact-screen:px-5",
+            "short-screen:h-[65px]",
+          )}
+        >
           <Brand />
           <button
-            className="sidebar-collapse"
+            className={cn(
+              "sidebar-collapse text-[#a7a7a7] w-[25px] h-[25px] grid place-items-center",
+              "[&:hover]:text-primary",
+            )}
             onClick={() => setSidebar(false)}
             aria-label="목차 접기"
           >
             <PanelLeftClose size={17} />
           </button>
         </div>
-        <button className="back-library" onClick={onLibrary}>
+        <button
+          className={cn(
+            "back-library flex items-center gap-2 mt-[13px] mr-[23px] mb-7 ml-[23px] text-subtle text-[11px] text-left",
+            "[&:hover]:text-primary",
+            "tablet:ml-[17px] tablet:mr-[17px]",
+            "short-screen:mt-2.5 short-screen:mb-[21px]",
+          )}
+          onClick={onLibrary}
+        >
           <ArrowLeft size={14} />내 라이브러리
         </button>
-        <div className="sidebar-paper">
+        <div
+          className={cn(
+            "sidebar-paper pt-0 pr-[25px] pb-4.5 pl-[25px]",
+            "[&_h1]:font-serif [&_h1]:font-medium [&_h1]:text-[23px] [&_h1]:tracking-[-0.7px] [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-[9px] [&_h1]:ml-0 [&_h1]:wrap-anywhere [&_h1]:leading-[1.4]",
+            "[&_p]:text-subtle [&_p]:text-[10px] [&_p]:m-0 [&_p]:overflow-hidden [&_p]:text-ellipsis [&_p]:whitespace-nowrap",
+            "compact-screen:pl-[21px] compact-screen:pr-[21px]",
+            "compact-screen:[&_h1]:text-[21px]",
+            "tablet:[&_h1]:text-[19px]",
+            "tablet:pl-[17px] tablet:pr-[17px]",
+            "short-screen:pb-4.5",
+          )}
+        >
           <h1>{title}</h1>
           <p>{source.id === demo.id ? "Vaswani et al. · 2017" : source.name}</p>
-          <span className="paper-page-count">{pageCount || "—"}페이지</span>
+          <span className="paper-page-count block mt-2 text-[10px] text-muted-foreground">
+            {pageCount || "—"}페이지
+          </span>
         </div>
-        <div className="left-tabs">
+        <div
+          className={cn(
+            "left-tabs border-0 flex border-b-1 border-solid border-b-border py-0 px-5 gap-5.5",
+            "[&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:relative [&_button]:pt-3 [&_button]:pr-0 [&_button]:pb-3.5 [&_button]:pl-0 [&_button]:text-[#959595] [&_button]:text-[11px]",
+            "[&_button.active]:text-primary [&_button.active]:font-[550]",
+            "[&_button.active::after]:[content:'']",
+            "[&_button.active::after]:absolute [&_button.active::after]:h-0.5 [&_button.active::after]:bg-primary [&_button.active::after]:bottom-[-1px] [&_button.active::after]:left-0 [&_button.active::after]:right-0",
+            "[&_small]:py-0 [&_small]:px-1 [&_small]:bg-[#ebebeb] [&_small]:text-[#9a9a9a] [&_small]:text-[8px] [&_small]:rounded-[3px]",
+            "tablet:gap-[15px] tablet:py-0 tablet:px-[17px]",
+            "tablet:[&_button]:text-[10px]",
+            "tablet:[&_small]:hidden",
+          )}
+        >
           <button
-            className={clsx(leftTab === "outline" && "active")}
+            className={cn(leftTab === "outline" && "active")}
             onClick={() => setLeftTab("outline")}
           >
             <List size={15} />
             목차
           </button>
           <button
-            className={clsx(leftTab === "figures" && "active")}
+            className={cn(leftTab === "figures" && "active")}
             onClick={() => setLeftTab("figures")}
           >
             <ImageIcon size={15} />
             그림·표{figures.length > 0 && <small>{figures.length}</small>}
           </button>
         </div>
-        <div className="sidebar-content">
+        <div
+          className={cn(
+            "sidebar-content flex-1 overflow-y-auto py-3 px-3.5 min-h-0",
+            "tablet:pl-2.5 tablet:pr-2.5",
+          )}
+        >
           {leftTab === "outline" ? (
             <>
               {!data ? (
-                <div className="sidebar-loading">
-                  <LoaderCircle className="spin" size={15} />
+                <div className="sidebar-loading flex gap-2 items-center p-2.5 text-[10px] text-muted-foreground">
+                  <LoaderCircle
+                    className="spin animate-reader-spin"
+                    size={15}
+                  />
                   목차를 분석하고 있어요
                 </div>
               ) : data.outline.length ? (
-                <nav className="outline" aria-label="논문 목차">
+                <nav
+                  className="outline flex flex-col gap-[3px]"
+                  aria-label="논문 목차"
+                >
                   {data.outline.map((item, i) => {
                     const isActive =
                       page >= item.page &&
                       (!data.outline[i + 1] || page < data.outline[i + 1].page);
                     return (
                       <button
-                        className={clsx(
-                          "outline-item",
+                        className={cn(
+                          "outline-item flex items-center justify-between gap-2 py-2.5 px-3 rounded-[6px] text-left min-h-8.5 text-outline text-[#7d7d7d] relative leading-[1.4]",
+                          "[&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap",
+                          "[&_small]:text-[9px] [&_small]:text-[#a3a3a3]",
+                          "[&:hover]:bg-[#ededed]",
+                          "[&.active]:text-primary-text [&.active]:bg-[#eaeaea] [&.active]:font-[550]",
+                          "[&.active::before]:[content:'']",
+                          "[&.active::before]:absolute [&.active::before]:left-0 [&.active::before]:top-[11px] [&.active::before]:bottom-[11px] [&.active::before]:w-0.5 [&.active::before]:bg-primary [&.active::before]:rounded-[2px]",
+                          "[&.subsection]:text-[10px] [&.subsection]:min-h-7.5 [&.subsection]:pt-[7px] [&.subsection]:pb-[7px]",
+                          "dark:[&.active]:bg-accent dark:[&.active]:border-border dark:[&.active]:text-foreground",
+                          "dark:[&:hover]:bg-accent dark:[&:hover]:border-border",
+                          "dark:text-subtle",
                           isActive && "active",
                           item.level > 0 && "subsection",
+                          item.level >= 2
+                            ? "pl-10"
+                            : item.level === 1
+                              ? "pl-[27px]"
+                              : "pl-3.5",
                         )}
                         key={`${item.title}-${i}`}
-                        style={{
-                          paddingLeft: 14 + Math.min(item.level, 2) * 13,
-                        }}
                         onClick={() => goTo(item.page)}
                       >
                         <span>
@@ -1118,11 +1228,21 @@ function Workspace({
                   })}
                 </nav>
               ) : (
-                <div className="outline">
+                <div className="outline flex flex-col gap-[3px]">
                   {data.pages.map((item) => (
                     <button
-                      className={clsx(
-                        "outline-item",
+                      className={cn(
+                        "outline-item flex items-center justify-between gap-2 py-2.5 px-3 rounded-[6px] text-left min-h-8.5 text-outline text-[#7d7d7d] relative leading-[1.4]",
+                        "[&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap",
+                        "[&_small]:text-[9px] [&_small]:text-[#a3a3a3]",
+                        "[&:hover]:bg-[#ededed]",
+                        "[&.active]:text-primary-text [&.active]:bg-[#eaeaea] [&.active]:font-[550]",
+                        "[&.active::before]:[content:'']",
+                        "[&.active::before]:absolute [&.active::before]:left-0 [&.active::before]:top-[11px] [&.active::before]:bottom-[11px] [&.active::before]:w-0.5 [&.active::before]:bg-primary [&.active::before]:rounded-[2px]",
+                        "[&.subsection]:text-[10px] [&.subsection]:min-h-7.5 [&.subsection]:pt-[7px] [&.subsection]:pb-[7px]",
+                        "dark:[&.active]:bg-accent dark:[&.active]:border-border dark:[&.active]:text-foreground",
+                        "dark:[&:hover]:bg-accent dark:[&:hover]:border-border",
+                        "dark:text-subtle",
                         page === item.number && "active",
                       )}
                       key={item.number}
@@ -1137,7 +1257,14 @@ function Workspace({
           ) : (
             <>
               {!figures.length ? (
-                <div className="sidebar-empty">
+                <div
+                  className={cn(
+                    "sidebar-empty py-4.5 px-2.5 text-center text-muted-foreground",
+                    "[&_>_svg]:text-[#9e9e9e]",
+                    "[&_p]:text-[11px]",
+                    "[&_button]:mt-4",
+                  )}
+                >
                   <Scan size={23} />
                   <p>
                     {data
@@ -1145,7 +1272,7 @@ function Workspace({
                       : "그림과 표를 찾고 있어요."}
                   </p>
                   <button
-                    className="secondary-button"
+                    className={secondaryButtonClassName}
                     onClick={() => setRegionMode(true)}
                   >
                     영역 선택
@@ -1153,12 +1280,31 @@ function Workspace({
                 </div>
               ) : (
                 figures.map((figure) => (
-                  <div className="figure-index-card" key={figure.id}>
+                  <div
+                    className={cn(
+                      "figure-index-card p-[13px] mb-2.5 border border-solid border-border rounded-[8px] bg-background",
+                      "[&_p]:text-outline [&_p]:text-subtle [&_p]:my-3 [&_p]:mx-0",
+                      "[&_p]:[display:-webkit-box]",
+                      "[&_p]:[-webkit-line-clamp:3]",
+                      "[&_p]:[-webkit-box-orient:vertical]",
+                      "[&_p]:overflow-hidden [&_p]:leading-[1.75]",
+                      "dark:[&_p]:text-subtle",
+                    )}
+                    key={figure.id}
+                  >
                     <button
-                      className="figure-index-link"
+                      className={cn(
+                        "figure-index-link flex items-center text-left w-full gap-[9px]",
+                        "[&_strong]:block [&_strong]:text-outline [&_strong]:font-[550]",
+                      )}
                       onClick={() => goTo(figure.page)}
                     >
-                      <span className={clsx("figure-index-icon", figure.kind)}>
+                      <span
+                        className={cn(
+                          "figure-index-icon grid place-items-center h-6.5 w-6.5 text-subtle",
+                          figure.kind,
+                        )}
+                      >
                         {figure.kind === "table" ? (
                           <Table2 size={20} />
                         ) : (
@@ -1166,7 +1312,9 @@ function Workspace({
                         )}
                       </span>
                       <strong>{figure.label}</strong>
-                      <span className="figure-page">p. {figure.page}</span>
+                      <span className="figure-page ml-auto text-[10px] text-muted-foreground">
+                        p. {figure.page}
+                      </span>
                     </button>
                     <p>
                       {figure.caption
@@ -1174,7 +1322,7 @@ function Workspace({
                         .slice(0, 160)}
                     </p>
                     <button
-                      className="figure-explain"
+                      className="figure-explain border-0 w-full flex gap-1.5 items-center border-t-1 border-solid border-t-border pt-[9px] text-primary text-[10px]"
                       onClick={() =>
                         void openVisual(
                           figure.page,
@@ -1194,15 +1342,34 @@ function Workspace({
             </>
           )}
         </div>
-        <div className="sidebar-bottom">
-          <div className="reading-progress">
+        <div
+          className={cn(
+            "sidebar-bottom border-0 pt-5 pr-5 pb-[17px] pl-5 border-t-1 border-solid border-t-border",
+            "tablet:pl-[15px] tablet:pr-[15px]",
+            "short-screen:pt-[15px]",
+          )}
+        >
+          <div
+            className={cn(
+              "reading-progress",
+              "[&_>_div:first-child]:flex [&_>_div:first-child]:justify-between [&_>_div:first-child]:items-center [&_>_div:first-child]:mb-[9px]",
+              "[&_span]:text-[10px] [&_span]:text-muted-foreground",
+              "[&_strong]:text-[9px] [&_strong]:font-medium [&_strong]:text-primary",
+            )}
+          >
             <div>
               <span>읽기 진행</span>
               <strong>
                 {pageCount ? Math.round((page / pageCount) * 100) : 0}%
               </strong>
             </div>
-            <div className="progress-track">
+            <div
+              className={cn(
+                "progress-track w-full bg-[#e6e6e6] h-[3px] rounded-[5px] overflow-hidden",
+                "[&_>_div]:bg-[#969696] [&_>_div]:h-[3px] [&_>_div]:rounded-[5px]",
+                "[&_>_div]:[transition:width_0.3s]",
+              )}
+            >
               <div
                 style={{
                   width: `${pageCount ? (page / pageCount) * 100 : 0}%`,
@@ -1211,12 +1378,16 @@ function Workspace({
             </div>
           </div>
           <button
-            className="upload-button"
+            className={cn(
+              "upload-button flex items-center gap-2 w-full py-[11px] px-[13px] mt-5 border border-solid border-[#d9d9d9] bg-background rounded-[7px] text-[11px] font-medium text-[#676767] shadow-[0_2px_4px_#1b1b1b03]",
+              "[&:hover]:border-[#a1a1a1] [&:hover]:bg-accent",
+              "[&_kbd]:ml-auto [&_kbd]:text-[#a4a4a4] [&_kbd]:text-[9px] [&_kbd]:font-sans [&_kbd]:font-normal",
+            )}
             onClick={onUpload}
             disabled={uploading}
           >
             {uploading ? (
-              <LoaderCircle className="spin" size={16} />
+              <LoaderCircle className="spin animate-reader-spin" size={16} />
             ) : (
               <Plus size={16} />
             )}
@@ -1225,14 +1396,30 @@ function Workspace({
         </div>
       </aside>
 
-      <div className="main-workspace">
-        <header className="topbar">
-          <div className="breadcrumb">
+      <div className="main-workspace flex min-w-0 flex-col min-h-0">
+        <header
+          className={cn(
+            "topbar border-0 bg-background flex justify-between items-center py-0 px-[23px] gap-4 h-15.5 border-b-1 border-solid border-b-border shrink-0",
+            "dark:bg-background",
+            "compact-screen:py-0 compact-screen:px-[17px]",
+            "mobile:h-13 mobile:py-0 mobile:px-3 mobile:gap-[5px]",
+            "mobile:[&_.breadcrumb]:gap-1.5",
+          )}
+        >
+          <div
+            className={cn(
+              "breadcrumb flex items-center gap-3 min-w-0 text-[#b2b2b2]",
+              "[&_>_button]:flex [&_>_button]:items-center [&_>_button]:gap-[7px] [&_>_button]:text-[#939393] [&_>_button]:text-[11px]",
+              "[&_>_button:hover]:text-primary",
+              "compact-screen:gap-[9px]",
+              "mobile:[&_>_button_>_span]:hidden",
+            )}
+          >
             {!sidebar && (
               <>
                 <Brand compact />
                 <button
-                  className="icon-button"
+                  className={iconButtonClassName}
                   onClick={() => setSidebar(true)}
                   aria-label="목차 펼치기"
                 >
@@ -1249,19 +1436,43 @@ function Workspace({
               <span>Library</span>
             </button>
             <ChevronRight size={14} />
-            <span className="breadcrumb-title" title={title}>
+            <span
+              className={cn(
+                "breadcrumb-title text-menu font-medium text-[#545454] overflow-hidden text-ellipsis whitespace-nowrap",
+                "dark:text-[#acacac]",
+                "mobile:max-w-37.5",
+              )}
+              title={title}
+            >
               {title}
             </span>
           </div>
-          <div className="topbar-actions">
+          <div
+            className={cn(
+              "topbar-actions flex items-center gap-2.5 shrink-0",
+              "compact-screen:gap-1",
+              "tablet:[&_.theme-toggle]:hidden",
+            )}
+          >
             <button
-              className={clsx(
-                "codex-status",
+              className={cn(
+                "codex-status flex items-center gap-1.5 text-[9px] py-1.5 px-[9px] border border-solid border-border rounded-[5px] text-[#8b8b8b]",
+                "[&.connected]:text-[#709385] [&.connected]:border-[#e1ece6] [&.connected]:bg-[#f8fbf9]",
+                "[&.disconnected]:text-[#888888]",
+                "[&:hover]:bg-accent",
+                "dark:[&.connected]:bg-[#29332d] dark:[&.connected]:border-[#37463c]",
+                "mobile:text-[8px] mobile:py-[5px] mobile:px-[7px]",
+                "mobile:[&_>_svg]:hidden",
                 status?.authenticated ? "connected" : "disconnected",
               )}
               onClick={() => setSettings(true)}
             >
-              <span className="status-dot" />
+              <span
+                className={cn(
+                  "status-dot w-[5px] h-[5px] rounded-full bg-[#b09a8b] shrink-0",
+                  "[.connected_&]:bg-[#7ea68e] [.connected_&]:shadow-[0_0_0_3px_#7ea68e12]",
+                )}
+              />
               {status === null
                 ? "Connecting…"
                 : status.authenticated
@@ -1269,16 +1480,21 @@ function Workspace({
                   : "Connect Codex"}
               <ChevronDown size={12} />
             </button>
-            <span className="topbar-divider" />
+            <span
+              className={cn(
+                "topbar-divider w-[1px] h-[17px] bg-border my-0 mx-[1px]",
+                "tablet:hidden",
+              )}
+            />
             <button
-              className="icon-button theme-toggle"
+              className={cn(iconButtonClassName, "theme-toggle")}
               onClick={changeTheme}
               aria-label={dark ? "라이트 모드" : "다크 모드"}
             >
               {dark ? <Sun size={17} /> : <Moon size={17} />}
             </button>
             <button
-              className="icon-button"
+              className={iconButtonClassName}
               onClick={() => setSettings(true)}
               aria-label="설정"
             >
@@ -1286,20 +1502,46 @@ function Workspace({
             </button>
           </div>
         </header>
-        <div className="reader-columns">
-          <section className="document-column" aria-label="PDF 리더">
-            <div className="reader-toolbar">
-              <div className="toolbar-left">
+        <div
+          className={cn(
+            "reader-columns grid grid-cols-[minmax(0,_1fr)_var(--panel-width)] flex-1 min-h-0",
+            "mobile:grid-cols-[minmax(0,_1fr)] mobile:relative",
+          )}
+        >
+          <section
+            className="document-column flex flex-col min-w-0 min-h-0 relative"
+            aria-label="PDF 리더"
+          >
+            <div
+              className={cn(
+                "reader-toolbar border-0 h-[49px] bg-[#faf9f7] border-b-1 border-solid border-b-[#e5e5e5] flex items-center justify-between py-0 px-4.5 shrink-0 gap-[9px]",
+                "dark:bg-[#282828] dark:border-border",
+                "compact-screen:py-0 compact-screen:px-2.5 compact-screen:gap-0.5",
+                "mobile:py-0 mobile:px-2.5",
+                "mobile:[&_.toolbar-right]:gap-0.5",
+              )}
+            >
+              <div
+                className={cn(
+                  "toolbar-left flex gap-1 items-center",
+                  "compact-screen:gap-0",
+                )}
+              >
                 <button
-                  className={clsx("icon-button", searchOpen && "selected")}
+                  className={cn(iconButtonClassName, searchOpen && "selected")}
                   onClick={() => setSearchOpen(!searchOpen)}
                   aria-label="논문 검색"
                 >
                   <Search size={17} />
                 </button>
-                <span className="toolbar-separator" />
+                <span
+                  className={cn(
+                    "toolbar-separator h-3.5 w-[1px] bg-[#e0e0e0] my-0 mx-[7px]",
+                    "compact-screen:my-0 compact-screen:mx-1",
+                  )}
+                />
                 <button
-                  className="icon-button"
+                  className={iconButtonClassName}
                   onClick={() => goTo(page - 1)}
                   disabled={page <= 1}
                   aria-label="이전 페이지"
@@ -1307,7 +1549,13 @@ function Workspace({
                   <ChevronLeft size={17} />
                 </button>
                 <form
-                  className="page-control"
+                  className={cn(
+                    "page-control flex gap-1.5 items-center text-[#9e9e9e] text-[10px]",
+                    "[&_input]:w-6.5 [&_input]:h-[23px] [&_input]:bg-white [&_input]:border [&_input]:border-solid [&_input]:border-[#e4e4e4] [&_input]:rounded-[4px] [&_input]:text-center [&_input]:text-[#6d6d6d]",
+                    "[&_input]:text-menu [&_input]:py-0 [&_input]:px-0.5",
+                    "[&_input:focus]:border-primary",
+                    "dark:[&_input]:bg-[#2c2c2c] dark:[&_input]:border-[#3a3a3a]",
+                  )}
                   onSubmit={(event) => {
                     event.preventDefault();
                     const value = Number(pageInput);
@@ -1330,7 +1578,7 @@ function Workspace({
                   <span>/ {pageCount || "—"}</span>
                 </form>
                 <button
-                  className="icon-button"
+                  className={iconButtonClassName}
                   onClick={() => goTo(page + 1)}
                   disabled={page >= pageCount}
                   aria-label="다음 페이지"
@@ -1338,9 +1586,18 @@ function Workspace({
                   <ChevronRight size={17} />
                 </button>
               </div>
-              <div className="toolbar-center">
+              <div
+                className={cn(
+                  "toolbar-center flex gap-1 items-center",
+                  "compact-screen:gap-0",
+                  "compact-screen:[&_.icon-button]:w-[23px]",
+                  "tablet:[&_.icon-button]:hidden",
+                  "mobile:[&_.icon-button]:flex",
+                  "mobile:ml-auto mobile:mr-[7px]",
+                )}
+              >
                 <button
-                  className="icon-button"
+                  className={iconButtonClassName}
                   onClick={() =>
                     setZoom((value) => Math.max(MIN_PDF_ZOOM, value - 0.1))
                   }
@@ -1350,14 +1607,14 @@ function Workspace({
                   <ZoomOut size={16} />
                 </button>
                 <button
-                  className="zoom-value"
+                  className="zoom-value flex items-center gap-[9px] text-menu text-[#838383] p-[5px]"
                   onClick={() => setZoom(1)}
                   title="페이지 너비에 맞춤"
                 >
                   {Math.round(zoom * 100)}%<ChevronDown size={11} />
                 </button>
                 <button
-                  className="icon-button"
+                  className={iconButtonClassName}
                   onClick={() =>
                     setZoom((value) => Math.min(MAX_PDF_ZOOM, value + 0.1))
                   }
@@ -1367,16 +1624,28 @@ function Workspace({
                   <ZoomIn size={16} />
                 </button>
                 <button
-                  className="icon-button fit-button"
+                  className={cn(
+                    iconButtonClassName,
+                    "fit-button",
+                    "compact-screen:hidden",
+                  )}
                   onClick={() => setZoom(1)}
                   aria-label="너비에 맞춤"
                 >
                   <Maximize2 size={15} />
                 </button>
               </div>
-              <div className="toolbar-right">
+              <div
+                className={cn(
+                  "toolbar-right flex gap-1 items-center",
+                  "compact-screen:gap-0",
+                )}
+              >
                 <button
-                  className={clsx("icon-button", translationOpen && "selected")}
+                  className={cn(
+                    iconButtonClassName,
+                    translationOpen && "selected",
+                  )}
                   aria-label="원문·번역 비교 토글"
                   title="원문 옆에 한국어 번역 표시"
                   onClick={() => {
@@ -1390,7 +1659,7 @@ function Workspace({
                   <Languages size={17} />
                 </button>
                 <button
-                  className={clsx("icon-button", regionMode && "selected")}
+                  className={cn(iconButtonClassName, regionMode && "selected")}
                   onClick={() => setRegionMode(!regionMode)}
                   aria-label="그림 영역 선택"
                   title="그림·표 영역 선택"
@@ -1398,7 +1667,7 @@ function Workspace({
                   <Scan size={17} />
                 </button>
                 <button
-                  className={clsx("icon-button", bookmarked && "selected")}
+                  className={cn(iconButtonClassName, bookmarked && "selected")}
                   onClick={() => {
                     setBookmarked(!bookmarked);
                     toast(
@@ -1414,9 +1683,14 @@ function Workspace({
                     fill={bookmarked ? "currentColor" : "none"}
                   />
                 </button>
-                <span className="toolbar-separator" />
+                <span
+                  className={cn(
+                    "toolbar-separator h-3.5 w-[1px] bg-[#e0e0e0] my-0 mx-[7px]",
+                    "compact-screen:my-0 compact-screen:mx-1",
+                  )}
+                />
                 <button
-                  className={clsx("icon-button", rightOpen && "selected")}
+                  className={cn(iconButtonClassName, rightOpen && "selected")}
                   onClick={() => setRightOpen(!rightOpen)}
                   aria-label="AI 패널 토글"
                 >
@@ -1425,7 +1699,14 @@ function Workspace({
               </div>
             </div>
             {searchOpen && (
-              <div className="document-search">
+              <div
+                className={cn(
+                  "document-search absolute z-35 top-[55px] left-4 right-4 border border-solid border-border bg-background rounded-[8px] shadow-[0_6px_30px_#2a2a2a18] overflow-hidden",
+                  "[&_>_div]:flex [&_>_div]:gap-2.5 [&_>_div]:py-2.5 [&_>_div]:px-3 [&_>_div]:items-center [&_>_div]:text-muted-foreground",
+                  "[&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:min-w-0 [&_input]:text-[12px]",
+                  "[&_>_div_>_span]:text-[9px]",
+                )}
+              >
                 <div>
                   <Search size={16} />
                   <input
@@ -1437,7 +1718,7 @@ function Workspace({
                   />
                   <span>{searchResults.length}페이지</span>
                   <button
-                    className="icon-button"
+                    className={iconButtonClassName}
                     onClick={() => setSearchOpen(false)}
                     aria-label="검색 닫기"
                   >
@@ -1445,7 +1726,17 @@ function Workspace({
                   </button>
                 </div>
                 {search.trim().length > 1 && (
-                  <section className="search-results">
+                  <section
+                    className={cn(
+                      "search-results border-0 max-h-75 overflow-auto pt-1 pr-2 pb-2 pl-2 border-t-1 border-solid border-t-border",
+                      "[&_button]:w-full [&_button]:text-left [&_button]:flex [&_button]:gap-2.5 [&_button]:items-center [&_button]:py-2.5 [&_button]:px-2 [&_button]:rounded-[5px]",
+                      "[&_button:hover]:bg-accent",
+                      "[&_strong]:shrink-0 [&_strong]:text-primary [&_strong]:text-[10px]",
+                      "[&_span]:text-subtle [&_span]:text-[11px] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap",
+                      "[&_svg]:ml-auto [&_svg]:text-muted-foreground",
+                      "[&_p]:text-center [&_p]:text-muted-foreground [&_p]:text-[11px]",
+                    )}
+                  >
                     {searchResults.length ? (
                       searchResults.map((result) => (
                         <button
@@ -1498,36 +1789,67 @@ function Workspace({
               onFigureQuestion={viewerFigureQuestion}
               onError={toast}
             />
-            <footer className="reader-footer">
+            <footer
+              className={cn(
+                "reader-footer border-0 flex items-center gap-4 h-[29px] shrink-0 bg-[#f9f8f6] border-t-1 border-solid border-t-[#e7e7e7] py-0 px-[21px] text-menu text-[#a4a4a4]",
+                "[&_>_span:first-child]:flex [&_>_span:first-child]:gap-[5px] [&_>_span:first-child]:items-center",
+                "[&_>_button]:flex [&_>_button]:gap-[5px] [&_>_button]:items-center [&_>_button]:text-[#9c9c9c]",
+                "[&_>_button:hover]:text-primary",
+                "dark:bg-[#282828] dark:border-border",
+                "tablet:[&_>_span:first-child]:text-[7px]",
+                "tablet:py-0 tablet:px-[11px] tablet:gap-[7px]",
+                "mobile:py-0 mobile:px-[13px]",
+              )}
+            >
               <button onClick={() => setShortcuts(true)}>
                 <Command size={12} />
                 단축키
               </button>
-              <span className="page-footer-number">
+              <span className="page-footer-number ml-auto text-[8px]">
                 {page} of {pageCount || "—"}
               </span>
             </footer>
           </section>
 
           {rightOpen && (
-            <aside className="assistant-panel" aria-label="AI 도우미">
-              <div className="right-tabs">
+            <aside
+              className={cn(
+                "assistant-panel border-0 flex flex-col min-h-0 bg-background border-l-1 border-solid border-l-border overflow-hidden",
+                "dark:bg-background",
+                "mobile:absolute mobile:right-0 mobile:top-0 mobile:bottom-0 mobile:w-[min(360px,_92vw)] mobile:z-40 mobile:shadow-[-10px_0_40px_#26262615]",
+              )}
+              aria-label="AI 도우미"
+            >
+              <div
+                className={cn(
+                  "right-tabs border-0 flex py-0 px-[23px] h-13 gap-6 border-b-1 border-solid border-b-border shrink-0",
+                  "[&_button]:flex [&_button]:gap-1.5 [&_button]:items-center [&_button]:text-[#a6a6a6] [&_button]:relative [&_button]:text-menu [&_button]:pb-0.5 [&_button]:whitespace-nowrap",
+                  "[&_button.active]:text-primary [&_button.active]:font-[550]",
+                  "[&_button.active::after]:[content:'']",
+                  "[&_button.active::after]:absolute [&_button.active::after]:bottom-[-1px] [&_button.active::after]:h-0.5 [&_button.active::after]:bg-primary [&_button.active::after]:left-0 [&_button.active::after]:right-0",
+                  "[&_button_>_span]:text-[8px] [&_button_>_span]:py-[1px] [&_button_>_span]:px-1 [&_button_>_span]:rounded-[3px] [&_button_>_span]:bg-accent",
+                  "[&_.assistant-close]:ml-auto [&_.assistant-close]:self-center [&_.assistant-close]:justify-center [&_.assistant-close]:p-0 [&_.assistant-close]:text-subtle",
+                  "compact-screen:gap-[19px] compact-screen:py-0 compact-screen:px-4.5",
+                  "dark:[&_button]:text-subtle",
+                  "dark:[&_button.active]:text-foreground",
+                )}
+              >
                 <button
-                  className={clsx(tab === "chat" && "active")}
+                  className={cn(tab === "chat" && "active")}
                   onClick={() => setTab("chat")}
                 >
                   <MessageCircle size={15} />
                   채팅
                 </button>
                 <button
-                  className={clsx(tab === "notes" && "active")}
+                  className={cn(tab === "notes" && "active")}
                   onClick={() => setTab("notes")}
                 >
                   <StickyNote size={15} />
                   노트{notes.length > 0 && <span>{notes.length}</span>}
                 </button>
                 <button
-                  className="icon-button assistant-close"
+                  className={cn(iconButtonClassName, "assistant-close")}
                   onClick={() => setRightOpen(false)}
                   aria-label="AI 패널 닫기"
                 >
@@ -1536,11 +1858,35 @@ function Workspace({
               </div>
               {tab === "chat" && (
                 <>
-                  <div className="chat-scroll">
+                  <div
+                    className={cn(
+                      "chat-scroll flex-1 min-h-0 overflow-auto",
+                      "[&_.markdown]:text-chat",
+                    )}
+                  >
                     {messages.length === 0 ? (
-                      <div className="chat-welcome">
+                      <div
+                        className={cn(
+                          "chat-welcome p-6 text-left",
+                          "[&_h2]:text-[calc(var(--font-chat)_+_2px)] [&_h2]:font-medium [&_h2]:mt-0 [&_h2]:mr-0 [&_h2]:mb-4 [&_h2]:ml-0 [&_h2]:text-foreground",
+                          "compact-screen:p-5",
+                          "short-screen:pt-[15px]",
+                        )}
+                      >
                         <h2>논문에 질문하세요</h2>
-                        <div className="suggestion-list">
+                        <div
+                          className={cn(
+                            "suggestion-list flex flex-col gap-1.5",
+                            "[&_>_button]:flex [&_>_button]:gap-2.5 [&_>_button]:items-center [&_>_button]:p-3 [&_>_button]:border [&_>_button]:border-solid [&_>_button]:border-border [&_>_button]:rounded-[7px]",
+                            "[&_>_button]:text-left [&_>_button]:bg-background",
+                            "[&_>_button:hover]:bg-accent",
+                            "[&_strong]:block [&_strong]:text-chat [&_strong]:font-medium [&_strong]:text-foreground",
+                            "dark:[&_>_button]:bg-[#2c2c2c] dark:[&_>_button]:border-[#3a3a3a]",
+                            "compact-screen:[&_>_button]:py-[11px] compact-screen:[&_>_button]:px-[9px] compact-screen:[&_>_button]:gap-[7px]",
+                            "short-screen:gap-[7px]",
+                            "short-screen:[&_>_button]:pt-[9px] short-screen:[&_>_button]:pb-[9px]",
+                          )}
+                        >
                           <button
                             onClick={() =>
                               void sendChat(
@@ -1549,7 +1895,7 @@ function Workspace({
                             }
                             disabled={!data || !!busy}
                           >
-                            <span className="suggestion-icon">
+                            <span className="suggestion-icon grid place-items-center text-subtle">
                               <Sparkles size={16} />
                             </span>
                             <strong>핵심 요약</strong>
@@ -1562,7 +1908,7 @@ function Workspace({
                             }
                             disabled={!data || !!busy}
                           >
-                            <span className="suggestion-icon">
+                            <span className="suggestion-icon grid place-items-center text-subtle">
                               <BookOpen size={16} />
                             </span>
                             <strong>방법론 설명</strong>
@@ -1575,7 +1921,7 @@ function Workspace({
                             }
                             disabled={!data || !!busy}
                           >
-                            <span className="suggestion-icon">
+                            <span className="suggestion-icon grid place-items-center text-subtle">
                               <Scan size={16} />
                             </span>
                             <strong>실험 결과와 한계</strong>
@@ -1583,7 +1929,7 @@ function Workspace({
                         </div>
                       </div>
                     ) : (
-                      <div className="messages">
+                      <div className="messages flex flex-col gap-[21px] py-6 px-[23px]">
                         {messages.map((message) => (
                           <article
                             key={message.id}
@@ -1591,13 +1937,27 @@ function Workspace({
                               busy?.target === "chat" &&
                               message.id === messages.at(-1)?.id
                             }
-                            className={clsx(
-                              "message",
+                            className={cn(
+                              "message animate-reader-fade",
+                              "[&.user]:bg-[#f4f4f4] [&.user]:border [&.user]:border-solid [&.user]:border-[#e9e9e9] [&.user]:rounded-[9px] [&.user]:p-[13px]",
+                              "[&.user_.message-meta]:text-[#989898] [&.user_.message-meta]:mb-2",
+                              "[&.user_.markdown]:text-[11px] [&.user_.markdown]:text-[#737373]",
+                              "[&.error]:border [&.error]:border-solid [&.error]:border-[#efddd8] [&.error]:bg-[#fff9f6] [&.error]:p-3 [&.error]:rounded-[7px]",
+                              "[&.error_.markdown]:text-[#a5796b]",
+                              "dark:[&.user]:bg-[#2c2c2c] dark:[&.user]:border-[#3a3a3a]",
+                              "dark:[&.error]:bg-[#392e2b] dark:[&.error]:border-[#584237]",
                               message.role,
                               message.error && "error",
                             )}
                           >
-                            <div className="message-meta">
+                            <div
+                              className={cn(
+                                "message-meta flex items-center gap-1.5 text-primary mb-2.5 text-[10px]",
+                                "[&_strong]:font-[550]",
+                                "[&_>_button]:ml-auto [&_>_button]:text-muted-foreground [&_>_button]:text-[8px] [&_>_button]:border [&_>_button]:border-solid [&_>_button]:border-border [&_>_button]:py-0.5 [&_>_button]:px-[5px]",
+                                "[&_>_button]:rounded-[4px]",
+                              )}
+                            >
                               {message.role === "assistant" ? (
                                 <>
                                   <Sparkles size={14} />
@@ -1607,14 +1967,16 @@ function Workspace({
                                     message.text && (
                                       <LoaderCircle
                                         size={12}
-                                        className="spin"
+                                        className="spin animate-reader-spin"
                                         aria-label="답변 생성 중"
                                       />
                                     )}
                                 </>
                               ) : (
                                 <>
-                                  <span className="user-dot">Y</span>
+                                  <span className="user-dot w-[17px] h-[17px] rounded-full bg-[#e2e2e2] grid place-items-center text-[7px] text-[#8f8f8f]">
+                                    Y
+                                  </span>
                                   <strong>나</strong>
                                 </>
                               )}
@@ -1625,7 +1987,15 @@ function Workspace({
                             {message.text ? (
                               <Markdown>{message.text}</Markdown>
                             ) : (
-                              <div className="thinking">
+                              <div
+                                className={cn(
+                                  "thinking flex items-center gap-[3px] py-[9px] px-0 text-primary",
+                                  "[&_>_span]:w-1 [&_>_span]:h-1 [&_>_span]:rounded-full [&_>_span]:bg-[#a5a5a5] [&_>_span]:animate-reader-pulse",
+                                  "[&_>_span:nth-child(2)]:[animation-delay:0.15s]",
+                                  "[&_>_span:nth-child(3)]:[animation-delay:0.3s]",
+                                  "[&_small]:ml-[7px] [&_small]:text-[#a0a0a0] [&_small]:text-[9px]",
+                                )}
+                              >
                                 <span />
                                 <span />
                                 <span />
@@ -1633,7 +2003,14 @@ function Workspace({
                               </div>
                             )}
                             {message.errorMessage && (
-                              <div className="inline-error" role="alert">
+                              <div
+                                className={cn(
+                                  "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
+                                  "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                                  "dark:bg-[#392e2b] dark:border-[#584237]",
+                                )}
+                                role="alert"
+                              >
                                 {message.errorMessage}
                               </div>
                             )}
@@ -1644,7 +2021,12 @@ function Workspace({
                                 busy?.target === "chat" &&
                                 message.id === messages.at(-1)?.id
                               ) && (
-                                <div className="message-actions">
+                                <div
+                                  className={cn(
+                                    "message-actions flex gap-2.5 pt-[5px] text-[#a9a9a9]",
+                                    "[&_button:hover]:text-primary",
+                                  )}
+                                >
                                   <button
                                     onClick={() => void copy(message.text)}
                                     aria-label="답변 복사"
@@ -1671,9 +2053,19 @@ function Workspace({
                     )}
                     <div ref={chatEnd} />
                   </div>
-                  <div className="chat-bottom">
+                  <div
+                    className={cn(
+                      "chat-bottom border-0 pt-[17px] pr-[21px] pb-3 pl-[21px] shrink-0 border-t-1 border-solid border-t-[#eeeeee] bg-background",
+                      "dark:bg-background",
+                    )}
+                  >
                     <form
-                      className="chat-composer"
+                      className={cn(
+                        "chat-composer bg-[#fbfbfb] border border-solid border-[#e0e0e0] rounded-[9px] pt-[13px] pr-3 pb-2.5 pl-3 shadow-[0_2px_3px_#20202003]",
+                        "[&:focus-within]:border-[#a6a6a6] [&:focus-within]:shadow-[0_0_0_2px_#bbbbbb1a]",
+                        "[&_textarea]:w-full [&_textarea]:bg-transparent [&_textarea]:resize-none [&_textarea]:min-h-8.5 [&_textarea]:max-h-25 [&_textarea]:border-0 [&_textarea]:text-chat [&_textarea]:p-0 [&_textarea]:leading-[1.7]",
+                        "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
+                      )}
                       onSubmit={(event) => {
                         event.preventDefault();
                         void sendChat();
@@ -1698,7 +2090,12 @@ function Workspace({
                         }}
                         rows={2}
                       />
-                      <div className="composer-controls">
+                      <div
+                        className={cn(
+                          "composer-controls flex justify-between items-end mt-[9px] gap-2.5",
+                          "[&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-[5px] [&_>_span]:text-[8px] [&_>_span]:text-[#929292] [&_>_span]:max-w-62.5 [&_>_span]:overflow-hidden",
+                        )}
+                      >
                         <ModelControls
                           compact
                           model={model}
@@ -1715,7 +2112,13 @@ function Workspace({
                         {busy?.target === "chat" ? (
                           <button
                             type="button"
-                            className="send-button stop"
+                            className={cn(
+                              "send-button h-[27px] w-[27px] bg-[#8f8f8f] text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
+                              "[&:hover:not(:disabled)]:bg-primary",
+                              "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-[#bababa]",
+                              "[&.stop]:bg-[#929292]",
+                              "stop",
+                            )}
                             onClick={cancel}
                             aria-label="답변 중단"
                           >
@@ -1723,7 +2126,12 @@ function Workspace({
                           </button>
                         ) : (
                           <button
-                            className="send-button"
+                            className={cn(
+                              "send-button h-[27px] w-[27px] bg-[#8f8f8f] text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
+                              "[&:hover:not(:disabled)]:bg-primary",
+                              "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-[#bababa]",
+                              "[&.stop]:bg-[#929292]",
+                            )}
                             type="submit"
                             disabled={!question.trim() || !!busy || !data}
                             aria-label="질문 보내기"
@@ -1738,16 +2146,33 @@ function Workspace({
               )}
               {tab === "notes" && (
                 <>
-                  <div className="notes-toolbar">
+                  <div
+                    className={cn(
+                      "notes-toolbar border-0 flex justify-between items-center py-[17px] px-[23px] text-[9px] text-[#9c9c9c] border-b-1 border-solid border-b-border",
+                      "[&_>_button]:flex [&_>_button]:gap-[5px] [&_>_button]:items-center [&_>_button]:text-primary [&_>_button]:text-[9px]",
+                    )}
+                  >
                     <span>{notes.length}개의 읽기 노트</span>
                     <button onClick={downloadNotes} disabled={!notes.length}>
                       <ArrowDownToLine size={14} />
                       내보내기
                     </button>
                   </div>
-                  <div className="notes-scroll">
+                  <div
+                    className={cn(
+                      "notes-scroll flex-1 min-h-0 overflow-auto py-5 px-[23px]",
+                      "[&_.markdown]:text-notes",
+                    )}
+                  >
                     <form
-                      className="note-composer"
+                      className={cn(
+                        "note-composer border border-solid border-[#e2e2e2] rounded-[7px] p-3 bg-[#fbfbfb] mb-[19px]",
+                        "[&:focus-within]:border-[#a9a9a9]",
+                        "[&_textarea]:bg-transparent [&_textarea]:resize-y [&_textarea]:border-0 [&_textarea]:p-0 [&_textarea]:w-full [&_textarea]:text-notes [&_textarea]:min-h-15 [&_textarea]:leading-[1.8]",
+                        "[&_>_div]:flex [&_>_div]:justify-between [&_>_div]:items-center [&_>_div]:mt-[9px]",
+                        "[&_>_div_>_span]:text-[8px] [&_>_div_>_span]:text-[#a7a7a7]",
+                        "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
+                      )}
                       onSubmit={(event) => {
                         event.preventDefault();
                         addNote(noteDraft);
@@ -1764,7 +2189,7 @@ function Workspace({
                       <div>
                         <span>p. {page}에 기록</span>
                         <button
-                          className="small-primary"
+                          className="small-primary flex items-center gap-1 py-1.5 px-2 text-white bg-[#949494] rounded-[4px] text-[9px]"
                           disabled={!noteDraft.trim()}
                         >
                           <Plus size={13} />
@@ -1774,8 +2199,23 @@ function Workspace({
                     </form>
                     {notes.length ? (
                       notes.map((note) => (
-                        <article className="note-card" key={note.id}>
-                          <div className="note-meta">
+                        <article
+                          className={cn(
+                            "note-card p-[13px] rounded-[7px] border border-solid border-[#e3e3e3] bg-[#fefcfa] mb-3",
+                            "[&_blockquote]:border-0 [&_blockquote]:mt-0 [&_blockquote]:mr-0 [&_blockquote]:mb-3 [&_blockquote]:ml-0 [&_blockquote]:pl-[9px] [&_blockquote]:border-l-[2px] [&_blockquote]:border-solid",
+                            "[&_blockquote]:border-l-[#cacaca] [&_blockquote]:text-[9px] [&_blockquote]:text-[#a8a8a8] [&_blockquote]:max-h-25 [&_blockquote]:overflow-auto [&_blockquote]:leading-[1.8]",
+                            "[&_.markdown]:text-[11px]",
+                            "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
+                          )}
+                          key={note.id}
+                        >
+                          <div
+                            className={cn(
+                              "note-meta flex items-center text-[8px] text-[#aaaaaa] mb-[11px] gap-[7px]",
+                              "[&_>_button:first-child]:flex [&_>_button:first-child]:items-center [&_>_button:first-child]:gap-[3px] [&_>_button:first-child]:text-[#939393]",
+                              "[&_time]:ml-auto [&_time]:text-[7px]",
+                            )}
+                          >
                             <button onClick={() => goTo(note.page)}>
                               <StickyNote size={12} />
                               p. {note.page}
@@ -1787,7 +2227,10 @@ function Workspace({
                               )}
                             </time>
                             <button
-                              className="note-delete"
+                              className={cn(
+                                "note-delete",
+                                "[&:hover]:text-[#b77878]",
+                              )}
                               onClick={() =>
                                 setNotes((previous) =>
                                   previous.filter(
@@ -1805,7 +2248,12 @@ function Workspace({
                         </article>
                       ))
                     ) : (
-                      <div className="notes-empty">
+                      <div
+                        className={cn(
+                          "notes-empty text-center py-[55px] px-0 text-[#ababab]",
+                          "[&_h3]:text-[14px] [&_h3]:font-normal [&_h3]:text-[#919191] [&_h3]:mt-4 [&_h3]:mr-0 [&_h3]:mb-3 [&_h3]:ml-0",
+                        )}
+                      >
                         <h3>아직 노트가 없습니다</h3>
                       </div>
                     )}
@@ -1841,14 +2289,29 @@ function Workspace({
           className="explanation-modal"
           nonBlocking
         >
-          <div className="explanation-body">
-            <div className="selected-passage">
+          <div
+            className={cn(
+              "explanation-body py-[23px] px-[25px] overflow-auto min-h-0 flex-1",
+              "mobile:p-[17px]",
+              "[&_.markdown]:text-explanation",
+            )}
+          >
+            <div
+              className={cn(
+                "selected-passage border border-solid border-[#e3e3e3] bg-[#f8f8f8] p-4 rounded-[8px]",
+                "[&_blockquote]:font-serif [&_blockquote]:text-explanation [&_blockquote]:text-[#7c7c7c] [&_blockquote]:m-0 [&_blockquote]:max-h-35 [&_blockquote]:overflow-auto [&_blockquote]:leading-[1.85]",
+                "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
+              )}
+            >
               <blockquote>{modal.selection}</blockquote>
             </div>
             {modal.image && (
               <div
-                className={clsx(
-                  "visual-preview",
+                className={cn(
+                  "visual-preview mt-4 mr-0 mb-0 ml-0 border border-solid border-[#e3e3e3] bg-[#f4f4f4] rounded-[6px] max-h-42.5 overflow-auto text-center",
+                  "[&_img]:block [&_img]:w-auto [&_img]:h-40 [&_img]:my-0 [&_img]:mx-auto [&_img]:object-contain",
+                  "[&.cropped_img]:w-full [&.cropped_img]:h-auto [&.cropped_img]:max-h-62.5 [&.cropped_img]:object-contain",
+                  "dark:bg-[#272727] dark:border-border",
                   modal.title === "선택한 영역" && "cropped",
                 )}
               >
@@ -1862,7 +2325,15 @@ function Workspace({
               </div>
             )}
             {modal.kind === "text" && (
-              <div className="explanation-tabs">
+              <div
+                className={cn(
+                  "explanation-tabs border-0 flex gap-5 mt-[17px] mr-0 mb-5 ml-0 border-b-1 border-solid border-b-border",
+                  "[&_button]:flex [&_button]:gap-[5px] [&_button]:items-center [&_button]:text-[11px] [&_button]:py-[11px] [&_button]:px-0 [&_button]:text-[#a2a2a2] [&_button]:relative",
+                  "[&_button.active]:text-primary",
+                  "[&_button.active::after]:[content:'']",
+                  "[&_button.active::after]:absolute [&_button.active::after]:bottom-[-1px] [&_button.active::after]:left-0 [&_button.active::after]:right-0 [&_button.active::after]:h-0.5 [&_button.active::after]:bg-primary",
+                )}
+              >
                 {(
                   [
                     {
@@ -1884,7 +2355,7 @@ function Workspace({
                 ).map((item) => (
                   <button
                     key={item.id}
-                    className={clsx(modal.intent === item.id && "active")}
+                    className={cn(modal.intent === item.id && "active")}
                     onClick={() => {
                       if (busy?.target === "modal") cancel();
                       setModal({
@@ -1903,8 +2374,13 @@ function Workspace({
               </div>
             )}
             {busy?.target === "modal" && (
-              <div className="modal-thinking">
-                <LoaderCircle size={17} className="spin" />
+              <div
+                className={cn(
+                  "modal-thinking flex items-center gap-2 pt-6 pr-0 pb-3 pl-0 text-[11px] text-[#959595]",
+                  "[&_>_button]:ml-auto [&_>_button]:py-1 [&_>_button]:px-[9px] [&_>_button]:border [&_>_button]:border-solid [&_>_button]:border-border [&_>_button]:rounded-[4px] [&_>_button]:text-[9px]",
+                )}
+              >
+                <LoaderCircle size={17} className="spin animate-reader-spin" />
                 <span>
                   {modal.kind === "figure"
                     ? "그림과 본문을 함께 살펴보고 있어요"
@@ -1914,16 +2390,26 @@ function Workspace({
               </div>
             )}
             {modal.answer ? (
-              <div className="explanation-answer">
+              <div
+                className={cn(
+                  "explanation-answer pt-2",
+                  "[&_.markdown]:text-[13px] [&_.markdown]:leading-[2]",
+                )}
+              >
                 <Markdown>{modal.answer}</Markdown>
               </div>
             ) : (
               !busy &&
               !modal.error &&
               modal.intent !== "chat" && (
-                <div className="selection-empty">
+                <div
+                  className={cn(
+                    "selection-empty text-center py-[27px] px-2.5 text-[#a3a3a3]",
+                    "[&_.primary-button]:text-[11px]",
+                  )}
+                >
                   <button
-                    className="primary-button"
+                    className={primaryButtonClassName}
                     onClick={() => void requestModal(modal)}
                     disabled={!!busy}
                   >
@@ -1936,7 +2422,14 @@ function Workspace({
               )
             )}
             {modal.error && (
-              <div className="inline-error" role="alert">
+              <div
+                className={cn(
+                  "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
+                  "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                  "dark:bg-[#392e2b] dark:border-[#584237]",
+                )}
+                role="alert"
+              >
                 {modal.error}
                 <button
                   disabled={!!busy}
@@ -1947,9 +2440,24 @@ function Workspace({
               </div>
             )}
           </div>
-          <div className="explanation-footer">
+          <div
+            className={cn(
+              "explanation-footer border-0 border-t-1 border-solid border-t-border pt-4 pr-[25px] pb-5 pl-[25px] shrink-0 bg-background",
+              "dark:bg-background",
+              "mobile:py-[13px] mobile:px-[17px]",
+            )}
+          >
             {modal.answer && busy?.target !== "modal" && (
-              <div className="explanation-tools">
+              <div
+                className={cn(
+                  "explanation-tools flex gap-[17px] items-center mb-4",
+                  "[&_button]:flex [&_button]:gap-[5px] [&_button]:items-center [&_button]:text-[#929292] [&_button]:text-[10px]",
+                  "[&_button:last-child]:ml-auto [&_button:last-child]:text-primary",
+                  "[&_button:hover]:text-primary",
+                  "mobile:gap-3",
+                  "mobile:[&_button]:text-[8px]",
+                )}
+              >
                 <button
                   onClick={() =>
                     addNote(modal.answer, modal.selection, modal.page)
@@ -1990,7 +2498,12 @@ function Workspace({
               </div>
             )}
             <form
-              className="modal-composer"
+              className={cn(
+                "modal-composer flex gap-[9px] items-center pt-2 pr-2.5 pb-2 pl-3.5 border border-solid border-[#dddddd] bg-[#fbfbfb] rounded-[7px]",
+                "[&:focus-within]:border-[#a1a1a1]",
+                "[&_input]:w-full [&_input]:min-w-0 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-explanation [&_input]:py-1 [&_input]:px-0",
+                "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
+              )}
               onSubmit={(event) => {
                 event.preventDefault();
                 if (modal.question.trim()) void requestModal(modal);
@@ -2008,7 +2521,12 @@ function Workspace({
                 }
               />
               <button
-                className="send-button"
+                className={cn(
+                  "send-button h-[27px] w-[27px] bg-[#8f8f8f] text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
+                  "[&:hover:not(:disabled)]:bg-primary",
+                  "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-[#bababa]",
+                  "[&.stop]:bg-[#929292]",
+                )}
                 disabled={!modal.question.trim() || !!busy}
                 aria-label="선택한 내용 질문 보내기"
               >
@@ -2023,17 +2541,28 @@ function Workspace({
           title="리더 설정"
           onClose={() => setSettings(false)}
           icon={<Terminal size={22} />}
-          className="settings-modal"
+          className="settings-modal w-125"
         >
-          <div className="settings-body">
+          <div className="settings-body p-5 overflow-auto min-h-0">
             <div
-              className={clsx(
-                "connection-card",
+              className={cn(
+                "connection-card flex items-start gap-[11px] bg-[#fbf8f5] p-3 border border-solid border-[#eee3d9] rounded-[8px] mb-4",
+                "[&.connected]:bg-[#f6faf7] [&.connected]:border-[#dfeae2]",
+                "[&_>_div]:flex-1",
+                "[&_strong]:text-[12px] [&_strong]:font-medium",
+                "[&_p]:text-[10px] [&_p]:text-subtle [&_p]:mt-2 [&_p]:mr-0 [&_p]:mb-1 [&_p]:ml-0 [&_p]:leading-[1.7]",
+                "[&_>_button]:text-[9px] [&_>_button]:py-[7px] [&_>_button]:px-[9px] [&_>_button]:shrink-0",
+                "dark:[&.connected]:bg-[#29332d] dark:[&.connected]:border-[#37463c]",
                 status?.authenticated && "connected",
               )}
               title={status?.version}
             >
-              <span className="status-dot" />
+              <span
+                className={cn(
+                  "status-dot w-[5px] h-[5px] rounded-full bg-[#b09a8b] shrink-0",
+                  "[.connected_&]:bg-[#7ea68e] [.connected_&]:shadow-[0_0_0_3px_#7ea68e12]",
+                )}
+              />
               <div>
                 <strong>
                   {status?.authenticated ? "Codex 연결됨" : "Codex 연결 필요"}
@@ -2044,20 +2573,32 @@ function Workspace({
               </div>
               <button
                 onClick={() => void refreshStatus()}
-                className="secondary-button"
+                className={secondaryButtonClassName}
               >
                 다시 확인
               </button>
             </div>
             {!status?.authenticated && (
-              <div className="setup-steps">
+              <div
+                className={cn(
+                  "setup-steps rounded-[7px] p-4 border border-solid border-border mb-[25px]",
+                  "[&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-[13px] [&_p]:ml-0 [&_p]:text-[11px] [&_p]:text-subtle",
+                  "[&_code]:block [&_code]:p-[9px] [&_code]:my-[7px] [&_code]:mx-0 [&_code]:text-primary [&_code]:bg-accent [&_code]:text-[11px] [&_code]:rounded-[5px]",
+                  "[&_>_span]:block [&_>_span]:text-[9px] [&_>_span]:text-muted-foreground [&_>_span]:mt-3",
+                )}
+              >
                 <p>서버가 실행되는 컴퓨터의 터미널에서 실행하세요.</p>
                 <code>npm install -g @openai/codex</code>
                 <code>codex login</code>
                 <span>설치 후 개발 서버를 다시 시작하면 연결됩니다.</span>
               </div>
             )}
-            <section className="settings-section">
+            <section
+              className={cn(
+                "settings-section border-0 my-4 mx-0 pt-4 border-t-1 border-solid border-t-border",
+                "[&_h3]:mt-0 [&_h3]:mr-0 [&_h3]:mb-[15px] [&_h3]:ml-0 [&_h3]:text-[13px] [&_h3]:font-[550]",
+              )}
+            >
               <h3>Codex 실행 설정</h3>
               <ModelControls
                 model={model}
@@ -2091,7 +2632,15 @@ function Workspace({
                 localStorage.setItem("lumen-theme", value ? "dark" : "light");
               }}
             />
-            <details className="settings-details">
+            <details
+              className={cn(
+                "settings-details border-0 pt-4 border-t-1 border-solid border-t-border text-subtle text-[11px]",
+                "[&_summary]:cursor-pointer [&_summary]:w-[fit-content]",
+                "[&_summary:focus-visible]:[outline:2px_solid_var(--purple)]",
+                "[&_summary:focus-visible]:outline-offset-[4px] [&_summary:focus-visible]:rounded-[3px]",
+                "[&_p]:mt-3 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:leading-[1.8]",
+              )}
+            >
               <summary>데이터 및 Codex 연결 안내</summary>
               <p>
                 PDF와 읽기 기록은 이 브라우저에 저장됩니다. 질문할 때 논문 본문,
@@ -2112,9 +2661,13 @@ function Workspace({
               <p>PDF 원문 크기는 뷰어의 확대·축소로 조절합니다.</p>
             </details>
           </div>
-          <div className="settings-footer">
+          <div className="settings-footer border-0 py-3 px-5 border-t-1 border-solid border-t-border shrink-0">
             <button
-              className="primary-button settings-save"
+              className={cn(
+                "primary-button gap-2 items-center justify-center py-[11px] px-[17px] rounded-[7px] bg-primary text-white text-[12px] font-[550]",
+                "[&:hover:not(:disabled)]:bg-primary-hover",
+                "settings-save flex w-full",
+              )}
               onClick={() => {
                 if (!isValidModel(model)) {
                   toast("올바른 모델 이름을 입력해 주세요.");
@@ -2140,9 +2693,17 @@ function Workspace({
           title="단축키"
           onClose={() => setShortcuts(false)}
           icon={<Command size={22} />}
-          className="shortcuts-modal"
+          className="shortcuts-modal w-112.5"
         >
-          <div className="shortcut-list">
+          <div
+            className={cn(
+              "shortcut-list pt-3 pr-[25px] pb-[25px] pl-[25px]",
+              "[&_>_div]:border-0 [&_>_div]:flex [&_>_div]:justify-between [&_>_div]:items-center [&_>_div]:border-b-1 [&_>_div]:border-solid [&_>_div]:border-b-border [&_>_div]:py-3.5 [&_>_div]:px-0",
+              "[&_>_div]:text-[11px] [&_>_div]:text-subtle",
+              "[&_>_div:last-child]:border-b-0",
+              "[&_kbd]:text-[9px] [&_kbd]:bg-accent [&_kbd]:text-[#939393] [&_kbd]:py-1 [&_kbd]:px-[7px] [&_kbd]:rounded-[4px] [&_kbd]:font-sans",
+            )}
+          >
             <div>
               <span>PDF 열기</span>
               <kbd>Ctrl / ⌘ + O</kbd>
@@ -2179,7 +2740,13 @@ function Workspace({
         </Modal>
       )}
       {dragging && (
-        <div className="drop-overlay">
+        <div
+          className={cn(
+            "drop-overlay fixed inset-0 z-150 grid place-items-center bg-[#f8f8f8ef] backdrop-blur-[6px] border-[4px] border-dashed border-[#b9b9b9] text-[#919191] pointer-events-none",
+            "[&_>_div]:text-center",
+            "[&_h2]:font-medium [&_h2]:text-[24px] [&_h2]:mt-4 [&_h2]:mr-0 [&_h2]:mb-0 [&_h2]:ml-0",
+          )}
+        >
           <div>
             <Upload size={40} strokeWidth={1.4} />
             <h2>PDF를 여기에 놓으세요</h2>

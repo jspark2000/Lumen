@@ -17,8 +17,13 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ko">
-      <body>{children}</body>
+    <html
+      lang="ko"
+      className="m-0 h-full w-full overflow-hidden p-0 wide:[--sidebar-width:268px] wide:[--panel-width:400px] compact-screen:[--sidebar-width:218px] compact-screen:[--panel-width:320px] tablet:[--sidebar-width:190px] tablet:[--panel-width:310px]"
+    >
+      <body className="m-0 h-full w-full overflow-hidden bg-reader p-0 font-sans text-[13px] text-foreground antialiased">
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,4 +1,9 @@
 "use client";
+import {
+  documentLoadingClassName,
+  primaryButtonClassName,
+} from "./reader-styles";
+import { cn } from "@/lib/utils";
 
 import {
   forwardRef,
@@ -230,19 +235,42 @@ const PdfPage = memo(function PdfPage({
   };
   return (
     <section
-      className="pdf-card"
+      className="pdf-card shrink-0 shadow-reader rounded-[3px] bg-white overflow-hidden scroll-mt-6 relative"
       data-page={number}
       data-resident={visible}
       style={{ width }}
     >
-      <div className="page-toolbar">
-        <span className="page-label">
+      <div
+        className={cn(
+          "page-toolbar border-0 h-10 flex justify-between items-center py-0 px-[17px] bg-white border-b-1 border-solid border-b-[#eeeeee] text-[#a4a4a4] gap-2.5",
+          "tablet:py-0 tablet:px-2.5",
+        )}
+      >
+        <span
+          className={cn(
+            "page-label text-[8px] tracking-[1.1px] whitespace-nowrap",
+            "[&_strong]:text-[#8b8b8b] [&_strong]:ml-1 [&_strong]:font-medium",
+          )}
+        >
           PAGE <strong>{String(number).padStart(2, "0")}</strong>
         </span>
-        <div className="page-actions">
+        <div
+          className={cn(
+            "page-actions flex items-center gap-2 flex-wrap justify-end",
+            "tablet:gap-[3px]",
+            "[&_button]:text-menu",
+            "mobile:[&_button]:text-[10px]",
+          )}
+        >
           {data?.figures.map((figure) => (
             <button
-              className="figure-chip"
+              className={cn(
+                "figure-chip flex items-center gap-1 text-[8px] text-[#898989] bg-[#f3f3f3] py-1 px-1.5 rounded-[4px] whitespace-nowrap",
+                "[&_span]:text-[8px]",
+                "[&:hover]:bg-[#e3e3e3]",
+                "tablet:text-[7px] tablet:p-[3px]",
+                "tablet:[&_span]:hidden",
+              )}
               key={figure.id}
               onClick={() => onFigure(figure)}
               title={figure.caption}
@@ -253,7 +281,10 @@ const PdfPage = memo(function PdfPage({
             </button>
           ))}
           <button
-            className="page-translate"
+            className={cn(
+              "page-translate flex items-center gap-[5px] text-[#929292] text-[9px] py-[5px] px-[7px] rounded-[4px] whitespace-nowrap",
+              "[&:hover:not(:disabled)]:text-primary [&:hover:not(:disabled)]:bg-accent",
+            )}
             onClick={() => onTranslate(number)}
             disabled={!data || translating}
             aria-label={`${number}페이지 번역`}
@@ -261,7 +292,7 @@ const PdfPage = memo(function PdfPage({
             <Languages size={14} />
             {translating ? (
               <>
-                <LoaderCircle size={13} className="spin" />
+                <LoaderCircle size={13} className="spin animate-reader-spin" />
                 번역 중
               </>
             ) : (
@@ -271,7 +302,16 @@ const PdfPage = memo(function PdfPage({
         </div>
       </div>
       <div
-        className={`pdf-canvas-wrap ${regionMode ? "region-mode" : ""}`}
+        className={cn(
+          "pdf-canvas-wrap relative overflow-hidden bg-white",
+          regionMode
+            ? cn(
+                "region-mode cursor-crosshair touch-none",
+                "[&_.textLayer]:pointer-events-none [&_.textLayer]:select-none",
+                "[&_.annotationLayer]:pointer-events-none [&_.annotationLayer]:select-none",
+              )
+            : "",
+        )}
         ref={canvasWrap}
         style={{ height: width * (data ? data.height / data.width : 1.294) }}
         onPointerDown={pointerDown}
@@ -296,23 +336,23 @@ const PdfPage = memo(function PdfPage({
             renderTextLayer
             loading={
               <div
-                className="page-placeholder"
+                className="page-placeholder grid place-items-center bg-white text-[#aeaeae] text-[9px] tracking-[1.5px]"
                 style={{
                   height: width * (data ? data.height / data.width : 1.294),
                 }}
               >
-                <LoaderCircle className="spin" size={24} />
+                <LoaderCircle className="spin animate-reader-spin" size={24} />
               </div>
             }
             error={
-              <div className="page-placeholder">
+              <div className="page-placeholder grid place-items-center bg-white text-[#aeaeae] text-[9px] tracking-[1.5px]">
                 이 페이지를 표시할 수 없습니다.
               </div>
             }
           />
         ) : (
           <div
-            className="page-placeholder"
+            className="page-placeholder grid place-items-center bg-white text-[#aeaeae] text-[9px] tracking-[1.5px]"
             style={{
               height: width * (data ? data.height / data.width : 1.294),
             }}
@@ -322,7 +362,7 @@ const PdfPage = memo(function PdfPage({
         )}
         {rect && (
           <div
-            className="area-selection"
+            className="area-selection absolute z-8 pointer-events-none bg-[#8a8a8a22] border-[1.5px] border-solid border-[#828282] shadow-[0_0_0_9999px_#2a2a2a20]"
             style={{
               left: `${rect.x * 100}%`,
               top: `${rect.y * 100}%`,
@@ -333,7 +373,7 @@ const PdfPage = memo(function PdfPage({
         )}
         {hovered?.rect && !regionMode && (
           <div
-            className="figure-hover"
+            className="figure-hover absolute z-6 pointer-events-none border-[1.5px] border-solid border-[color-mix(in_srgb,_var(--purple)_55%,_transparent)] rounded-[5px] bg-[color-mix(in_srgb,_var(--purple)_3%,_transparent)]"
             data-figure-hover={hovered.id}
             style={{
               left: `${hovered.rect.x * 100}%`,
@@ -343,7 +383,11 @@ const PdfPage = memo(function PdfPage({
             }}
           >
             <Button
-              className="figure-ask-floating"
+              className={cn(
+                "figure-ask-floating absolute top-2 right-2 pointer-events-auto flex items-center gap-1.5 bg-background text-primary border border-solid border-border shadow-[0_4px_16px_#0002] rounded-[7px]",
+                "py-[9px] px-3 text-[11px] whitespace-nowrap",
+                "[&:hover]:bg-accent",
+              )}
               size="sm"
               variant="outline"
               aria-label={`${hovered.label} 질문하기`}
@@ -363,7 +407,12 @@ const PdfPage = memo(function PdfPage({
           </div>
         )}
       </div>
-      <div className="page-footnote">
+      <div
+        className={cn(
+          "page-footnote border-0 h-8 bg-white flex justify-between items-center py-0 px-5 border-t-1 border-solid border-t-[#f0f0f0] text-[#b5b5b5] text-[8px]",
+          "[&_>_span:first-child]:font-serif",
+        )}
+      >
         <span>{number}</span>
         <span>
           {data?.figures.length
@@ -630,7 +679,25 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
     );
     return (
       <div
-        className={`pdf-scroll ${props.translationOpen ? "translation-comparison" : ""}`}
+        className={cn(
+          "pdf-scroll flex-1 min-h-0 overflow-auto relative scroll-smooth bg-reader",
+          "[scrollbar-gutter:stable]",
+          "[&_>_[class^='react-pdf']]:min-w-full [&_>_[class^='react-pdf']]:w-max",
+          "[&[data-pan-ready]_:is(.pdf-canvas-wrap,_.translation-canvas)]:cursor-grab",
+          "[&[data-pan-ready]_:is(.pdf-canvas-wrap,_.translation-canvas)_:not(button,_a,_input,_[role='separator'])]:cursor-grab",
+          "[&[data-panning]]:cursor-grabbing! [&[data-panning]]:select-none!",
+          "[&[data-panning]_*]:cursor-grabbing! [&[data-panning]_*]:select-none!",
+          "[&_[data-page-number]]:bg-white!",
+          "[&_[data-page-number]_canvas]:block",
+          "[&_.textLayer]:select-text",
+          "[&_.textLayer_::selection]:bg-[#adadad66]",
+          "[&[data-translation-resizing]_.translation-width-handle]:bg-[#62666e12] [&[data-translation-resizing]_.translation-width-handle]:text-[#62666e] [&[data-translation-resizing]_.translation-width-handle]:shadow-[inset_-2px_0_#62666e]",
+          "[&[data-translation-resizing]]:cursor-col-resize! [&[data-translation-resizing]]:select-none!",
+          "[&[data-translation-resizing]_*]:cursor-col-resize! [&[data-translation-resizing]_*]:select-none!",
+          props.translationOpen
+            ? cn("translation-comparison", "[&_.pdf-pages]:items-start")
+            : "",
+        )}
         ref={scrollRef}
         onScroll={onScroll}
         style={
@@ -640,7 +707,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
         }
       >
         {props.regionMode && (
-          <div className="region-banner">
+          <div className="region-banner border-0 sticky top-0 flex justify-center items-center gap-2 text-[11px] text-primary-text p-2.5 bg-[#e7e7e7f5] border-b-1 border-solid border-b-[#d6d6d6] z-20">
             <Scan size={15} />
             설명할 그림이나 표의 영역을 드래그하세요
           </div>
@@ -664,14 +731,14 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
           }}
           onItemClick={onItemClick}
           loading={
-            <div className="document-loading">
-              <LoaderCircle className="spin" size={28} />
+            <div className={documentLoadingClassName}>
+              <LoaderCircle className="spin animate-reader-spin" size={28} />
               <p>논문을 펼치고 있어요</p>
               <span>잠시만 기다려 주세요</span>
             </div>
           }
           error={
-            <div className="document-loading">
+            <div className={documentLoadingClassName}>
               <FileWarning size={36} />
               <p>{error || "PDF를 불러오지 못했습니다."}</p>
               <span>왼쪽의 PDF 열기 버튼으로 다시 시도하세요.</span>
@@ -679,10 +746,16 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
           }
         >
           <PdfVisualContext.Provider value={visualContext}>
-            <div className="pdf-pages">
+            <div
+              className={cn(
+                "pdf-pages flex flex-col items-center gap-7 pt-5.5 pr-7.5 pb-10 pl-7.5 w-max min-w-full",
+                "tablet:pl-5.5 tablet:pr-5.5",
+                "mobile:pt-[15px] mobile:pr-5 mobile:pb-7.5 mobile:pl-5",
+              )}
+            >
               {Array.from({ length: count }, (_, i) => (
                 <div
-                  className="pdf-page-row"
+                  className="pdf-page-row grid grid-flow-col auto-cols-max items-start gap-6"
                   data-page-row={i + 1}
                   key={`${source.id}-${i}`}
                 >
@@ -754,7 +827,14 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
           </PdfVisualContext.Provider>
         </Document>
         {passwordPrompt && (
-          <div className="password-card">
+          <div
+            className={cn(
+              "password-card absolute top-17.5 left-[50%] -translate-x-1/2 p-6 border border-solid border-border bg-background z-30 rounded-[9px] w-77.5 shadow-reader",
+              "[&_h3]:text-[14px] [&_h3]:mt-0 [&_h3]:mr-0 [&_h3]:mb-[17px] [&_h3]:ml-0",
+              "[&_form]:flex [&_form]:gap-2",
+              "[&_input]:w-37.5 [&_input]:p-[9px] [&_input]:border [&_input]:border-solid [&_input]:border-border [&_input]:rounded-[5px] [&_input]:bg-background",
+            )}
+          >
             <h3>비밀번호로 보호된 PDF</h3>
             <form
               onSubmit={(event) => {
@@ -771,7 +851,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
                 onChange={(event) => setPassword(event.target.value)}
                 autoFocus
               />
-              <button className="primary-button">PDF 열기</button>
+              <button className={primaryButtonClassName}>PDF 열기</button>
             </form>
           </div>
         )}

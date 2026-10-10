@@ -60,7 +60,14 @@ function DialogContent({
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      {showOverlay && <DialogOverlay className="modal-backdrop" />}
+      {showOverlay && (
+        <DialogOverlay
+          className={cn(
+            "modal-backdrop fixed inset-0 z-100 bg-[#24242445] backdrop-blur-[4px] flex justify-center items-center p-8",
+            "mobile:p-3",
+          )}
+        />
+      )}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 
 import { useState } from "react";
 import type { CodexModel } from "@/lib/types";
@@ -16,7 +17,16 @@ export default function TranslationModelControl({
   const selected = models.some((item) => item.id === model);
   const showCustom = custom || (!!model && !selected);
   return (
-    <div className="translation-model-control">
+    <div
+      className={cn(
+        "translation-model-control grid gap-3 mt-3",
+        "[&_label]:flex [&_label]:flex-col [&_label]:gap-[7px] [&_label]:min-w-0 [&_label]:text-[11px]",
+        "[&_label_>_span]:text-subtle",
+        "[&_select]:w-full [&_select]:min-w-0 [&_select]:border [&_select]:border-solid [&_select]:border-border [&_select]:rounded-[6px] [&_select]:p-[9px] [&_select]:bg-background [&_select]:text-foreground",
+        "[&_select]:text-[11px]",
+        "[&_select:focus-visible]:[outline:2px_solid_var(--purple)]",
+      )}
+    >
       <label>
         <span>번역 모델</span>
         <select
@@ -46,7 +56,10 @@ export default function TranslationModelControl({
           <input
             id="translation-model-input"
             aria-label="번역 모델 이름 직접 입력"
-            className="settings-input"
+            className={cn(
+              "settings-input border border-solid border-[#d8d8d8] bg-background p-3 rounded-[6px] w-full text-[11px]",
+              "[&:focus]:border-[#a3a3a3]",
+            )}
             value={model}
             onChange={(event) => onModel(event.target.value)}
             placeholder="비워 두면 채팅·설명과 같은 모델"

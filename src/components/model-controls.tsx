@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import type { CodexModel, ReasoningEffort } from "@/lib/types";
 import { EFFORT_LABELS, REASONING_EFFORTS } from "@/lib/preferences";
@@ -24,7 +25,23 @@ export default function ModelControls({
     : REASONING_EFFORTS;
   const prefix = compact ? "채팅" : "설정";
   return (
-    <div className={`model-controls ${compact ? "compact" : ""}`}>
+    <div
+      className={cn(
+        "model-controls grid grid-cols-[1fr_1fr] gap-3",
+        "[&_label]:flex [&_label]:flex-col [&_label]:gap-[7px] [&_label]:min-w-0 [&_label]:text-[11px]",
+        "[&_label_>_span]:text-subtle",
+        "[&_select]:w-full [&_select]:min-w-0 [&_select]:border [&_select]:border-solid [&_select]:border-border [&_select]:rounded-[6px] [&_select]:p-[9px] [&_select]:bg-background [&_select]:text-foreground",
+        "[&_select]:text-[11px]",
+        "[&_select:focus-visible]:[outline:2px_solid_var(--purple)]",
+        "[&_.custom-model-input]:col-span-full",
+        "[&.compact]:flex-1 [&.compact]:gap-1.5 [&.compact]:grid-cols-[minmax(0,_1.2fr)_minmax(0,_1fr)]",
+        "[&.compact_label_>_span]:text-[8px]",
+        "[&.compact_label]:gap-1",
+        "[&.compact_select]:py-1 [&.compact_select]:px-[5px] [&.compact_select]:h-[27px] [&.compact_select]:text-[11px]",
+        "[&.compact_.settings-input]:py-1.5 [&.compact_.settings-input]:px-2",
+        compact ? "compact" : "",
+      )}
+    >
       <label>
         {!compact && <span>Codex 모델</span>}
         <select
@@ -74,7 +91,10 @@ export default function ModelControls({
           <input
             id={compact ? "chat-model-input" : "model-input"}
             aria-label={`${prefix} 모델 이름 직접 입력`}
-            className="settings-input"
+            className={cn(
+              "settings-input border border-solid border-[#d8d8d8] bg-background p-3 rounded-[6px] w-full text-[11px]",
+              "[&:focus]:border-[#a3a3a3]",
+            )}
             value={model}
             onChange={(event) => {
               onModel(event.target.value);

@@ -1,4 +1,5 @@
 "use client";
+import { markdownClassName } from "./markdown-styles";
 
 import { memo, useMemo, type ReactNode } from "react";
 import type { Components } from "react-markdown";
@@ -28,7 +29,7 @@ function Markdown({ children, renderImage }: MarkdownProps) {
     [renderImage],
   );
   return (
-    <div className="markdown">
+    <div className={markdownClassName}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}

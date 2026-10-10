@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -140,7 +141,12 @@ export default function ZoteroLibrary({
 
   return (
     <div className="zotero-library" aria-busy={loading}>
-      <div className="library-search">
+      <div
+        className={cn(
+          "library-search flex gap-[9px] items-center py-[11px] px-3 text-[#a3a3a3] border border-solid border-[#e0e0e0] rounded-[6px] mb-4.5",
+          "[&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[11px] [&_input]:min-w-0",
+        )}
+      >
         <Search size={17} />
         <input
           aria-label="Zotero 라이브러리 검색"
@@ -150,7 +156,13 @@ export default function ZoteroLibrary({
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
-      <div className="zotero-controls">
+      <div
+        className={cn(
+          "zotero-controls flex items-center justify-between gap-3 mb-2.5 text-[11px] text-subtle",
+          "[&_select]:min-w-0 [&_select]:max-w-[calc(100%_-_44px)] [&_select]:py-[7px] [&_select]:px-2.5 [&_select]:border [&_select]:border-solid [&_select]:border-border [&_select]:rounded-[6px]",
+          "[&_select]:text-foreground [&_select]:bg-background [&_select]:text-[12px]",
+        )}
+      >
         {connection && connection.libraries.length > 1 ? (
           <select
             aria-label="Zotero 라이브러리 선택"
@@ -191,12 +203,22 @@ export default function ZoteroLibrary({
         </Button>
       </div>
       {loading ? (
-        <div className="library-state" role="status">
-          <LoaderCircle size={20} className="spin" />
+        <div
+          className="library-state flex items-center justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7]"
+          role="status"
+        >
+          <LoaderCircle size={20} className="spin animate-reader-spin" />
           Zotero를 불러오는 중
         </div>
       ) : error ? (
-        <div className="library-state zotero-error" role="alert">
+        <div
+          className={cn(
+            "library-state flex justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7] zotero-error items-stretch",
+            "[&_p]:m-0",
+            "[&_button]:self-center",
+          )}
+          role="alert"
+        >
           <p>{error}</p>
           <p>
             Zotero 설정 → 고급에서 ‘이 컴퓨터의 다른 응용 프로그램이 Zotero와
@@ -213,12 +235,19 @@ export default function ZoteroLibrary({
       ) : (
         <>
           {openError && (
-            <div className="inline-error" role="alert">
+            <div
+              className={cn(
+                "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
+                "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                "dark:bg-[#392e2b] dark:border-[#584237]",
+              )}
+              role="alert"
+            >
               {openError}
             </div>
           )}
           {!result?.items.length && (
-            <div className="library-state">
+            <div className="library-state flex items-center justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7]">
               {result?.nextStart !== null && result?.nextStart !== undefined
                 ? "이 페이지에 PDF가 없습니다."
                 : search
@@ -228,21 +257,30 @@ export default function ZoteroLibrary({
           )}
           {result?.items.map((pdf) => (
             <button
-              className="library-paper zotero-paper"
+              className={cn(
+                "library-paper border-0 flex w-full gap-[13px] items-center py-3.5 px-2.5 text-left border-b-1 border-solid border-b-border rounded-[5px]",
+                "[&:hover]:bg-accent",
+                "[&_>_span:nth-child(2)]:min-w-0",
+                "[&_strong]:block [&_strong]:text-foreground [&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-ellipsis [&_strong]:overflow-hidden [&_strong]:whitespace-nowrap [&_strong]:max-w-95",
+                "[&_>_svg]:ml-auto [&_>_svg]:text-[#9f9f9f]",
+                "mobile:[&_strong]:max-w-[235px]",
+                "zotero-paper",
+                "[&:disabled]:opacity-65 [&:disabled]:cursor-wait",
+              )}
               key={pdf.key}
               data-zotero-key={pdf.key}
               title={`${pdf.title} · ${pdf.name}`}
               disabled={!!opening}
               onClick={() => void open(pdf)}
             >
-              <span className="library-file-icon">
+              <span className="library-file-icon w-7 h-7 grid place-items-center text-[#a0a0a0]">
                 <FileText size={21} />
               </span>
               <span>
                 <strong>{pdf.title}</strong>
               </span>
               {opening === pdf.key ? (
-                <LoaderCircle size={17} className="spin" />
+                <LoaderCircle size={17} className="spin animate-reader-spin" />
               ) : activeId === zoteroSourceId(pdf) ? (
                 <Check size={17} />
               ) : (
@@ -251,7 +289,7 @@ export default function ZoteroLibrary({
             </button>
           ))}
           {(previous.length > 0 || result?.nextStart != null) && (
-            <div className="zotero-pagination">
+            <div className="zotero-pagination flex items-center justify-between gap-3 text-[11px] text-subtle mt-4 mr-0 mb-0 ml-0">
               <Button
                 variant="ghost"
                 size="sm"
