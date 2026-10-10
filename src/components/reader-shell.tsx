@@ -1051,7 +1051,7 @@ function Workspace({
   return (
     <main
       className={cn(
-        "reader-app h-[100dvh] w-full grid grid-cols-[var(--sidebar-width)_minmax(0,_1fr)]",
+        "reader-app h-full w-full grid grid-cols-[var(--sidebar-width)_minmax(0,_1fr)]",
         "mobile:grid-cols-[minmax(0,_1fr)]",
         !sidebar &&
           cn(

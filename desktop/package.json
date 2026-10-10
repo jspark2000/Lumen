@@ -1,0 +1,8 @@
+{
+  "name": "lumen",
+  "productName": "Lumen",
+  "version": "0.1.0",
+  "description": "A local paper reader with Codex and Zotero integration",
+  "private": true,
+  "main": "main.cjs"
+}

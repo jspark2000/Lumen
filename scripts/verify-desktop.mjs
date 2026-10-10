@@ -1,0 +1,239 @@
+import assert from "node:assert/strict";
+import { access, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import sharp from "sharp";
+import { _electron, expect } from "@playwright/test";
+import { projectRoot, requireAppleSilicon } from "./desktop-utils.mjs";
+
+requireAppleSilicon();
+const sourceBundle = join(projectRoot, "dist/mac-arm64/Lumen.app");
+await access(sourceBundle);
+const directory = await mkdtemp(join(tmpdir(), "lumen-desktop-test-"));
+// Launch outside the repository so missing dependencies cannot fall back to it.
+const bundle = join(directory, "Lumen.app");
+await cp(sourceBundle, bundle, { recursive: true, verbatimSymlinks: true });
+const executablePath = join(bundle, "Contents/MacOS/Lumen");
+const profile = join(directory, "profile");
+const binary = join(directory, "codex-test");
+const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+// Test the real server/CLI transport without contacting a model provider.
+await writeFile(binary, `#!/bin/sh
+case "$1" in
+  --version) printf 'codex desktop-test\\n'; exit 0 ;;
+  login) printf 'Logged in (test fixture)\\n'; exit 0 ;;
+esac
+exec ${quote(process.execPath)} ${quote(join(projectRoot, "tests/fixtures/codex-cli.mjs"))} "$@"
+`, { mode: 0o700 });
+
+const origin = "http://127.0.0.1:43119";
+let application;
+let pendingRequest;
+const pageErrors = [];
+async function launch() {
+  const env = { ...process.env, PATH: "/usr/bin:/bin:/usr/sbin:/sbin", CODEX_BIN: binary };
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.NODE_OPTIONS;
+  application = await _electron.launch({
+    executablePath,
+    args: [`--user-data-dir=${profile}`],
+    cwd: directory,
+    env,
+    timeout: 30000,
+  });
+  const page = await application.firstWindow({ timeout: 30000 });
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.waitForURL(origin + "/");
+  await page.addInitScript(() => {
+    window.lumenAnalysisWorkers = [];
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(url, options);
+        if (options?.name !== "lumen-pdf-analysis") return;
+        this.probe = { tasks: [], pages: 0, figures: 0, terminated: false };
+        window.lumenAnalysisWorkers.push(this.probe);
+        this.addEventListener("message", ({ data }) => {
+          if (!data.result?.pages) return;
+          this.probe.pages = data.result.pages.length;
+          this.probe.figures = data.result.pages.flatMap((item) => item.figures).length;
+        });
+      }
+      postMessage(message, transfer) {
+        this.probe?.tasks.push(message.type);
+        super.postMessage(message, transfer);
+      }
+      terminate() {
+        if (this.probe) this.probe.terminated = true;
+        super.terminate();
+      }
+    };
+  });
+  await page.reload();
+  return page;
+}
+
+async function serverHasStopped() {
+  try { await fetch(origin, { signal: AbortSignal.timeout(500) }); return false; }
+  catch { return true; }
+}
+
+function isAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch { return false; }
+}
+
+async function nativeChild() {
+  const { stdout } = await promisify(execFile)("/bin/ps", ["-axo", "pid=,ppid=,command="]);
+  const parent = application.process().pid;
+  for (const line of stdout.split("\n")) {
+    const match = /^\s*(\d+)\s+(\d+)\s+.*\/lumen-pdf-capture\s+(.+)$/.exec(line);
+    if (match && Number(match[2]) === parent) return { pid: Number(match[1]), file: match[3] };
+  }
+  return null;
+}
+
+async function nativeHasStopped(child) {
+  if (isAlive(child.pid)) return false;
+  try { await access(child.file); return false; } catch { return true; }
+}
+
+async function expectTheme(page, theme) {
+  const color = theme === "dark" ? "rgb(40, 40, 40)" : "rgb(255, 255, 255)";
+  await expect(page.locator(".desktop-titlebar")).toHaveCSS("background-color", color);
+  await expect(page.locator(".topbar")).toHaveCSS("background-color", color);
+  await expect(page.locator(".desktop-titlebar")).toHaveCSS("-webkit-app-region", "drag");
+  await expect.poll(() => application.evaluate(({ nativeTheme, BrowserWindow }) => ({
+    theme: nativeTheme.themeSource,
+    dark: nativeTheme.shouldUseDarkColors,
+    background: BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase(),
+  }))).toEqual({ theme, dark: theme === "dark", background: theme === "dark" ? "#282828" : "#ffffff" });
+  const bounds = await page.evaluate(() => ({
+    bar: document.querySelector(".desktop-titlebar").getBoundingClientRect().toJSON(),
+    reader: document.querySelector(".reader-app").getBoundingClientRect().toJSON(),
+    height: innerHeight,
+  }));
+  assert.equal(bounds.bar.height, 28);
+  assert.equal(bounds.reader.top, bounds.bar.bottom);
+  assert.equal(bounds.reader.bottom, bounds.height, "Desktop chrome must not clip the reader");
+}
+
+try {
+  let page = await launch();
+  const runtime = await application.evaluate(() => ({ arch: process.arch, node: process.versions.node }));
+  assert.equal(runtime.arch, "arm64");
+  await expect(page.getByRole("button", { name: "1페이지 번역", exact: true })).toBeEnabled({ timeout: 30000 });
+  await expect(page.locator('[data-page="1"] .textLayer')).toBeVisible();
+  await expectTheme(page, "light");
+  await page.getByRole("button", { name: "다크 모드", exact: true }).click();
+  await expectTheme(page, "dark");
+  await page.getByRole("button", { name: "라이트 모드", exact: true }).click();
+  await expectTheme(page, "light");
+  const [analysis] = await page.evaluate(() => window.lumenAnalysisWorkers);
+  assert.equal(analysis.pages, 15);
+  assert.equal(analysis.figures, 9);
+  assert.equal(analysis.tasks.filter((type) => type === "page").length, 15);
+  assert.ok(analysis.tasks.includes("visuals"));
+  assert.equal(analysis.tasks.at(-1), "finish");
+  assert.equal(analysis.terminated, true);
+  assert.deepEqual(await page.evaluate(() => [typeof require, typeof process]), ["undefined", "undefined"]);
+  assert.deepEqual(await page.evaluate(() => Object.keys(window.lumenNativePdf).sort()), ["capture", "close", "engine", "open", "version"]);
+  const status = await (await fetch(`${origin}/api/codex/status`)).json();
+  assert.equal(status.installed, true);
+  assert.equal(status.authenticated, true);
+  assert.equal(status.version, "codex desktop-test");
+  const rejected = await fetch(`${origin}/api/codex/status`, { headers: { Origin: "https://example.com" } });
+  assert.equal(rejected.status, 403);
+
+  await page.getByRole("textbox", { name: "논문에 질문", exact: true }).fill("__stream__");
+  await page.getByRole("button", { name: "질문 보내기", exact: true }).click();
+  await expect(page.locator(".message.assistant").last()).toContainText("두 번째 문장입니다.");
+  await expect(page.locator(".message.assistant").last()).toHaveAttribute("aria-busy", "false");
+
+  const captures = [];
+  const mockCaptureAI = async (route) => {
+    const payload = route.request().postDataJSON();
+    captures.push(payload);
+    await route.fulfill({ contentType: "application/x-ndjson",
+      body: JSON.stringify({ type: "answer", text: "네이티브 이미지 검증 완료" }) + "\n" + JSON.stringify({ type: "done" }) + "\n" });
+  };
+  await page.route("**/api/codex", mockCaptureAI);
+  await page.getByRole("button", { name: "1페이지 번역", exact: true }).click();
+  await expect(page.locator('[data-translation-page="1"]')).toContainText("네이티브 이미지 검증 완료");
+  const fullImage = await sharp(Buffer.from(captures[0].image.split(",")[1], "base64")).metadata();
+  assert.equal(fullImage.width, 1224); assert.equal(fullImage.height, 1584);
+  const firstNative = await nativeChild();
+  assert.ok(firstNative, "UI captures must actually start the bundled Swift helper");
+  await page.getByRole("button", { name: /그림·표/ }).click();
+  await page.locator(".figure-index-card").filter({ hasText: "Figure 1" }).getByRole("button", { name: "설명 보기" }).click();
+  await expect(page.locator(".explanation-answer")).toContainText("네이티브 이미지 검증 완료");
+  const figureImage = await sharp(Buffer.from(captures.at(-1).image.split(",")[1], "base64")).metadata();
+  assert.ok(figureImage.width > 100 && figureImage.width < fullImage.width);
+  assert.ok(figureImage.height > 100 && figureImage.height < fullImage.height);
+  assert.equal((await nativeChild()).pid, firstNative.pid, "Reuse one native PDF process for successive captures");
+  await page.getByRole("button", { name: "모달 닫기" }).click();
+
+  await page.getByLabel("PDF 파일 선택", { exact: true }).setInputFiles({
+    name: "desktop-smoke.pdf",
+    mimeType: "application/pdf",
+    buffer: await readFile(join(projectRoot, "public/attention-is-all-you-need.pdf")),
+  });
+  await expect(page.locator(".sidebar-paper p")).toHaveText("desktop-smoke.pdf");
+  await expect(page.locator(".paper-page-count")).toHaveText("15페이지");
+  await expect(page.locator('[data-page="1"] canvas')).toBeVisible();
+  await expect(page.getByRole("button", { name: "1페이지 번역", exact: true })).toBeEnabled();
+  await expect.poll(() => nativeHasStopped(firstNative), { timeout: 10000 }).toBe(true);
+  await page.getByRole("button", { name: "1페이지 번역", exact: true }).click();
+  await expect(page.locator('[data-translation-page="1"]')).toContainText("네이티브 이미지 검증 완료");
+  const finalNative = await nativeChild();
+  assert.ok(finalNative);
+  await page.unroute("**/api/codex", mockCaptureAI);
+  await page.evaluate(() => localStorage.setItem("lumen-desktop-verification", "persisted"));
+  await mkdir(join(projectRoot, "test-results"), { recursive: true });
+  await page.screenshot({ path: join(projectRoot, "test-results/desktop-smoke.png") });
+  await page.getByRole("button", { name: "다크 모드", exact: true }).click();
+  await expectTheme(page, "dark");
+  await page.screenshot({ path: join(projectRoot, "test-results/desktop-smoke-dark.png") });
+
+  pendingRequest = await page.evaluate(async () => {
+    const response = await fetch("/api/codex", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "chat", title: "Test", page: 1, pageText: "Test", context: "Test", question: "__hold__" }),
+    });
+    const reader = response.body.getReader();
+    globalThis.lumenPendingReader = reader;
+    let text = "";
+    while (!text.includes('"type":"delta"')) text += new TextDecoder().decode((await reader.read()).value);
+    const delta = text.split("\n").filter(Boolean).map((line) => JSON.parse(line)).find((event) => event.type === "delta");
+    return JSON.parse(delta.text.slice(0, delta.text.indexOf(',"hasQuestion"')) + "}");
+  });
+  assert.ok(Number.isInteger(pendingRequest.pid));
+  await application.close();
+  application = undefined;
+  await expect.poll(serverHasStopped, { timeout: 10000 }).toBe(true);
+  await expect.poll(() => nativeHasStopped(finalNative), { timeout: 10000 }).toBe(true);
+  await expect.poll(() => isAlive(pendingRequest.pid), { timeout: 10000 }).toBe(false);
+  await expect.poll(async () => {
+    try { await access(pendingRequest.cwd); return false; } catch { return true; }
+  }).toBe(true);
+
+  page = await launch();
+  await expect(page.locator(".sidebar-paper p")).toHaveText("desktop-smoke.pdf", { timeout: 30000 });
+  await expect(page.locator('[data-page="1"] canvas')).toBeVisible();
+  await expectTheme(page, "dark");
+  await page.getByRole("button", { name: "라이트 모드", exact: true }).click();
+  await expectTheme(page, "light");
+  assert.equal(await page.evaluate(() => localStorage.getItem("lumen-desktop-verification")), "persisted");
+  await page.getByRole("button", { name: "내 라이브러리", exact: true }).click();
+  await expect(page.locator(".library-paper").filter({ hasText: "desktop-smoke" })).toBeVisible();
+  await application.close();
+  application = undefined;
+  await expect.poll(serverHasStopped, { timeout: 10000 }).toBe(true);
+  assert.deepEqual(pageErrors, []);
+  console.log(`Desktop smoke passed: arm64 Electron (Node ${runtime.node}), matching title bar/native light and dark themes, PDF rendering/analysis worker, Swift/vImage UI captures and lifecycle, real CLI streaming, API origin checks, renderer isolation, IndexedDB/localStorage restoration, and server/Codex shutdown.`);
+} finally {
+  if (application) await application.close().catch(() => {});
+  await rm(directory, { recursive: true, force: true });
+}

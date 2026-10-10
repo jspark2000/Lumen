@@ -1,9 +1,18 @@
-import type { PDFPageProxy, OPS } from "pdfjs-dist";
+import type { PageViewport } from "./pdf-analysis";
 import type { Figure, Rect } from "./types";
 
+export const DRAWING_OP = {
+  save: 0,
+  restore: 1,
+  transform: 2,
+  path: 3,
+  image: 4,
+} as const;
+export const DRAWING_STRIDE = 7;
+
 type Box = { left: number; top: number; right: number; bottom: number };
-type Matrix = number[];
-function multiply(a: Matrix, b: Matrix): Matrix {
+type Matrix = ArrayLike<number>;
+function multiply(a: Matrix, b: Matrix): number[] {
   return [
     a[0] * b[0] + a[2] * b[1],
     a[1] * b[0] + a[3] * b[1],
@@ -23,35 +32,25 @@ function union(a: Box, b: Box): Box {
 }
 
 // Read actual PDF drawing geometry; no invisible hit layer covers selectable text.
-export async function detectVisualBounds(
-  page: PDFPageProxy,
+export function detectVisualBounds(
+  viewport: PageViewport,
+  geometry: Float64Array,
   figures: Figure[],
-  ops: typeof OPS,
-): Promise<Map<string, Rect>> {
-  const viewport = page.getViewport({ scale: 1 });
-  const list = await page.getOperatorList();
-  let matrix: Matrix = [1, 0, 0, 1, 0, 0];
-  const stack: Matrix[] = [];
+): Map<string, Rect> {
+  let matrix: number[] = [1, 0, 0, 1, 0, 0];
+  const stack: number[][] = [];
   const graphics: Box[] = [];
-  for (let i = 0; i < list.fnArray.length; i++) {
-    const fn = list.fnArray[i],
-      args = list.argsArray[i];
-    if (fn === ops.save) stack.push([...matrix]);
-    else if (fn === ops.restore) matrix = stack.pop() || matrix;
-    else if (fn === ops.transform) matrix = multiply(matrix, args);
-    else if (fn === ops.paintFormXObjectBegin) {
-      stack.push([...matrix]);
-      if (args[0]) matrix = multiply(matrix, args[0]);
-    } else if (fn === ops.paintFormXObjectEnd) matrix = stack.pop() || matrix;
+  for (let i = 0; i < geometry.length; i += DRAWING_STRIDE) {
+    const fn = geometry[i];
+    const args = geometry.subarray(i + 1, i + DRAWING_STRIDE);
+    if (fn === DRAWING_OP.save) stack.push([...matrix]);
+    else if (fn === DRAWING_OP.restore) matrix = stack.pop() || matrix;
+    else if (fn === DRAWING_OP.transform) matrix = multiply(matrix, args);
     else {
       const raw =
-        fn === ops.constructPath && args[0] !== ops.endPath
-          ? args[2]
-          : [
-                ops.paintImageXObject,
-                ops.paintInlineImageXObject,
-                ops.paintImageMaskXObject,
-              ].includes(fn)
+        fn === DRAWING_OP.path
+          ? args.subarray(0, 4)
+          : fn === DRAWING_OP.image
             ? [0, 0, 1, 1]
             : null;
       if (!raw || raw.length !== 4) continue;

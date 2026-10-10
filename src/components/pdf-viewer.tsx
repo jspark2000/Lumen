@@ -28,6 +28,8 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { extractPaper } from "@/lib/pdf-data";
+import { createWorkerPdfAnalysis } from "@/lib/pdf-analysis-client";
+import { createNativePdfCapture } from "@/lib/native-pdf-capture";
 import { TRANSLATION_POLICY_VERSION } from "@/lib/translation-source";
 import {
   browserPerformancePolicy,
@@ -432,6 +434,8 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
     const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
     const documentRef = useRef<PDFDocumentProxy | null>(null);
     const generation = useRef(0);
+    const analysisAbort = useRef<AbortController | null>(null);
+    const nativeCapture = useRef<ReturnType<typeof createNativePdfCapture>>(null);
     const [count, setCount] = useState(0);
     const [policy] = useState(browserPerformancePolicy);
     const [nearPages, setNearPages] = useState(() => new Set<number>());
@@ -517,14 +521,23 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
     }, [scrollRoot, count, policy.overscan]);
     useEffect(() => {
       const counter = generation;
+      const pendingAnalysis = analysisAbort;
+      const pendingCapture = nativeCapture;
       return () => {
         counter.current++;
+        pendingAnalysis.current?.abort();
+        pendingCapture.current?.dispose();
       };
     }, []);
     const onDocumentLoad = useCallback(
       async (pdf: PDFDocumentProxy) => {
         documentRef.current = pdf;
-        const current = generation.current;
+        nativeCapture.current?.dispose();
+        nativeCapture.current = createNativePdfCapture(pdf);
+        const current = ++generation.current;
+        analysisAbort.current?.abort();
+        const controller = new AbortController();
+        analysisAbort.current = controller;
         setCount(pdf.numPages);
         callbacks.current.onPageCount(pdf.numPages);
         try {
@@ -534,6 +547,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
             () => generation.current !== current,
             pdfjs.OPS,
             {
+              analysis: createWorkerPdfAnalysis(controller.signal),
               concurrency: policy.analysisConcurrency,
               cleanupPage: (number) =>
                 !residentPages.current.has(number) &&
@@ -547,6 +561,8 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
             callbacks.current.onError(
               "PDF 본문 분석에 실패했습니다. 다른 PDF를 열어 주세요.",
             );
+        } finally {
+          if (analysisAbort.current === controller) analysisAbort.current = null;
         }
       },
       [source.name, policy.analysisConcurrency],
@@ -577,9 +593,21 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
           const viewport = page.getViewport({
             scale: Math.min(2, 1600 / base.width),
           });
-          const canvas = document.createElement("canvas");
           const fullWidth = Math.ceil(viewport.width);
           const fullHeight = Math.ceil(viewport.height);
+          const native = nativeCapture.current;
+          if (native) {
+            try {
+              const image = await native.capture(number, fullWidth, fullHeight, rect);
+              if (image) return image;
+            } finally {
+              if (
+                !residentPages.current.has(number) &&
+                Math.abs(activePageRef.current - number) > PDF_PRELOAD_RADIUS
+              ) page.cleanup();
+            }
+          }
+          const canvas = document.createElement("canvas");
           canvas.width = rect
             ? Math.max(1, Math.round(rect.width * fullWidth))
             : fullWidth;

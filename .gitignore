@@ -3,6 +3,7 @@ node_modules/
 .next/
 out/
 dist/
+.desktop/
 .vercel/
 
 # Local configuration and credentials

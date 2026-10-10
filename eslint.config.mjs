@@ -5,8 +5,14 @@ import nextTs from "eslint-config-next/typescript";
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    files: ["desktop/**/*.cjs", "electron-builder.config.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
   globalIgnores([
     ".next/**",
+    ".desktop/**",
+    "dist/**",
     "next-env.d.ts",
     "public/pdfjs/**",
     "playwright-report/**",

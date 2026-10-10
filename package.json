@@ -11,6 +11,12 @@
     "test": "playwright test",
     "test:server": "tsx --test tests/*.test.ts",
     "benchmark": "node scripts/benchmark-reader.mjs",
+    "desktop:prepare": "node scripts/prepare-desktop.mjs",
+    "desktop:native": "node scripts/build-native.mjs",
+    "desktop:verify-native": "node scripts/verify-native.mjs",
+    "desktop:start": "node scripts/start-desktop.mjs",
+    "desktop:build": "node scripts/build-desktop.mjs",
+    "desktop:verify": "node scripts/verify-desktop.mjs",
     "postinstall": "node scripts/prepare-pdf.mjs"
   },
   "dependencies": {
@@ -42,8 +48,11 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "electron": "44.7.0",
+    "electron-builder": "26.15.3",
     "eslint": "^9.0.0",
     "eslint-config-next": "16.4.0",
+    "sharp": "0.35.5",
     "tsx": "^4.23.15",
     "typescript": "^5.9.0"
   },

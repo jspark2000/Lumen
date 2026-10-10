@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { access, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { POST } from "../src/app/api/codex/route";
 import { GET } from "../src/app/api/codex/models/route";
 import { readPreferences, DEFAULT_PREFERENCES } from "../src/lib/preferences";
@@ -129,6 +129,43 @@ test("cancelling the response kills the private process and removes its director
   }
 });
 
+test("desktop shutdown stops active Codex requests and waits for private-file cleanup", async () => {
+  const previous = process.env.CODEX_BIN;
+  const state = globalThis as typeof globalThis & {
+    lumenCodexRequests?: number;
+    lumenCodexShuttingDown?: boolean;
+    lumenCodexShutdownHandlers?: Set<() => Promise<void>>;
+  };
+  process.env.CODEX_BIN = resolve("tests/fixtures/codex-cli.mjs");
+  const reader = (await POST(request({ ...input, question: "__hold__" }))).body!.getReader();
+  try {
+    let body = "";
+    while (!body.includes('"type":"delta"'))
+      body += new TextDecoder().decode((await reader.read()).value);
+    const delta = body.split("\n").filter(Boolean).map((line) => JSON.parse(line))
+      .find((event) => event.type === "delta").text;
+    const metadata = JSON.parse(delta.slice(0, delta.indexOf(',"hasQuestion"')) + "}");
+    assert.equal(state.lumenCodexShutdownHandlers?.size, 1);
+    state.lumenCodexShuttingDown = true;
+    assert.equal((await POST(request(input))).status, 503);
+    await Promise.all([...state.lumenCodexShutdownHandlers!].map((stop) => stop()));
+    await assert.rejects(access(metadata.cwd));
+    assert.equal(state.lumenCodexShutdownHandlers?.size, 0);
+    assert.equal(state.lumenCodexRequests, 0);
+    assert.equal((await reader.read()).done, true);
+    for (let i = 0; i < 30; i++) {
+      try { process.kill(metadata.pid, 0); await new Promise((resolve) => setTimeout(resolve, 10)); }
+      catch { break; }
+    }
+    assert.throws(() => process.kill(metadata.pid, 0));
+  } finally {
+    delete state.lumenCodexShuttingDown;
+    await reader.cancel();
+    if (previous === undefined) delete process.env.CODEX_BIN;
+    else process.env.CODEX_BIN = previous;
+  }
+});
+
 test("figure input keeps its private image attachment through the streaming RPC", async () => {
   const previous = process.env.CODEX_BIN;
   process.env.CODEX_BIN = resolve("tests/fixtures/codex-cli.mjs");
@@ -149,7 +186,11 @@ test("figure input keeps its private image attachment through the streaming RPC"
       events.find((event) => event.type === "answer").text,
     );
     assert.equal(result.imageMode, 0o600);
-    assert.deepEqual(result.turnParams.input[1], {
+    const image = result.turnParams.input[1];
+    // macOS exposes /var through /private/var; compare the same file location.
+    // The request directory is already cleaned up, but its temp parent remains.
+    const tempParent = await realpath(dirname(dirname(image.path)));
+    assert.deepEqual({ ...image, path: join(tempParent, basename(dirname(image.path)), basename(image.path)) }, {
       type: "localImage",
       path: `${result.cwd}/page.png`,
     });
