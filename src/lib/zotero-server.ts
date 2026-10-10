@@ -8,6 +8,7 @@ import {
   ZOTERO_SERVER_ID,
   type ZoteroPdf,
   type ZoteroLibrary,
+  type ZoteroCollection,
 } from "./zotero-types";
 
 const BASE = "http://127.0.0.1:23119/api/";
@@ -223,12 +224,55 @@ export async function zoteroLibraries(request: Request) {
   return { libraries, serverId: serverIdOf(response) };
 }
 
+export async function zoteroCollections(request: Request) {
+  const { prefix, serverId } = zoteroParams(request);
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12000)]);
+  // The local API returns all collections when limit is omitted. The response
+  // stays bounded by MAX_JSON and contains metadata only, including hierarchy.
+  const response = await api(
+    `${prefix}/collections?format=json`,
+    signal,
+    serverId,
+  );
+  const values = await json(response);
+  if (!Array.isArray(values))
+    throw new ZoteroError(
+      "invalid-response",
+      "Zotero 컬렉션을 읽을 수 없습니다.",
+    );
+  const collections = new Map<string, ZoteroCollection>();
+  for (const value of values) {
+    if (
+      !value ||
+      typeof value.key !== "string" ||
+      !ZOTERO_KEY.test(value.key) ||
+      !value.data ||
+      typeof value.data.name !== "string" ||
+      value.data.deleted
+    )
+      continue;
+    const parent = value.data.parentCollection;
+    collections.set(value.key, {
+      key: value.key,
+      name: title(value.data.name, "이름 없는 컬렉션"),
+      parentKey:
+        typeof parent === "string" && ZOTERO_KEY.test(parent) ? parent : null,
+    });
+  }
+  return {
+    collections: [...collections.values()],
+    serverId: serverIdOf(response),
+  };
+}
+
 export async function zoteroItems(request: Request) {
   const { query, library, serverId, prefix } = zoteroParams(request);
   const search = query.get("q") || "";
+  const collection = query.get("collection") || "";
   const start = Number(query.get("start") || 0);
   if (
     search.length > 200 ||
+    (collection !== "" && !ZOTERO_KEY.test(collection)) ||
     !Number.isSafeInteger(start) ||
     start < 0 ||
     start > 1000000
@@ -248,7 +292,8 @@ export async function zoteroItems(request: Request) {
     qmode: "titleCreatorYear",
   });
   if (search.trim()) params.set("q", search.trim());
-  const response = await api(`${prefix}/items/top?${params}`, signal, serverId);
+  const scope = collection ? `${prefix}/collections/${collection}` : prefix;
+  const response = await api(`${scope}/items/top?${params}`, signal, serverId);
   const instance = serverIdOf(response);
   const rawRows = await json(response);
   const rows = items(rawRows);

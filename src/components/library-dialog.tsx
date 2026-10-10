@@ -33,15 +33,20 @@ export default function LibraryDialog({
   onZotero: (pdf: ZoteroPdf, signal: AbortSignal) => Promise<void>;
 }) {
   const [search, setSearch] = useState("");
+  const [source, setSource] = useState("local");
   return (
     <Modal
       title="라이브러리"
       onClose={onClose}
-      className="library-modal w-142.5"
+      className={cn("library-modal", source === "zotero" ? "w-180" : "w-142.5")}
       icon={<Library size={22} />}
     >
       <div className="library-body p-[23px] overflow-auto">
-        <Tabs defaultValue="local" className="library-sources gap-4">
+        <Tabs
+          value={source}
+          onValueChange={setSource}
+          className="library-sources gap-4"
+        >
           <TabsList
             className={cn(
               "library-tabs w-full bg-reader",

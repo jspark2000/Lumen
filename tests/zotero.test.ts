@@ -5,12 +5,14 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { GET as libraries } from "../src/app/api/zotero/libraries/route";
+import { GET as collections } from "../src/app/api/zotero/collections/route";
 import { GET as items } from "../src/app/api/zotero/items/route";
 import { GET as pdf, HEAD as head } from "../src/app/api/zotero/pdf/route";
 import {
   readZoteroReference,
   zoteroPdfUrl,
   zoteroSourceId,
+  zoteroCollectionTree,
 } from "../src/lib/zotero-types";
 import { loadZoteroSource } from "../src/lib/zotero-client";
 
@@ -83,6 +85,114 @@ test("Zotero reads only local group metadata and returns personal/group library 
       ]);
     },
   );
+});
+
+test("Zotero returns all collection metadata and hierarchy for personal and group libraries", async () => {
+  await withApi(
+    async () => {
+      for (const library of ["user", "group:123"]) {
+        const response = await collections(
+          request(`collections?library=${library}&serverId=server-1`),
+        );
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        const result = await response.json();
+        assert.equal(result.serverId, "server-1");
+        assert.equal(result.collections.length, 103);
+        assert.deepEqual(result.collections.slice(0, 2), [
+          { key: "COLL0001", name: "AI", parentKey: null },
+          { key: "COLL0002", name: "Transformers", parentKey: "COLL0001" },
+        ]);
+        assert.ok(!JSON.stringify(result).includes("private"));
+      }
+    },
+    (url, init) => {
+      assert.match(
+        url.pathname,
+        /^\/api\/(users\/0|groups\/123)\/collections$/,
+      );
+      assert.equal(
+        url.searchParams.has("limit"),
+        false,
+        "Local API must not truncate the collection tree at 100 rows",
+      );
+      assert.equal(
+        new Headers(init.headers).get("Zotero-Server-ID"),
+        "server-1",
+      );
+      return json([
+        {
+          key: "COLL0001",
+          data: { name: "AI", parentCollection: false },
+          links: { private: "private" },
+        },
+        {
+          key: "COLL0002",
+          data: { name: "Transformers", parentCollection: "COLL0001" },
+        },
+        { key: "DELETED1", data: { name: "private", deleted: true } },
+        { key: "../../..", data: { name: "private" } },
+        null,
+        ...Array.from({ length: 101 }, (_, i) => ({
+          key: `COL${String(i).padStart(5, "0")}`,
+          data: { name: `Collection ${i}`, parentCollection: false },
+        })),
+      ]);
+    },
+  );
+});
+
+test("collection items use the selected collection endpoint and retain scoped search/pagination and PDF lookup", async () => {
+  const calls: string[] = [];
+  await withApi(
+    async () => {
+      const response = await items(
+        request(
+          "items?library=group:123&collection=COLL0002&q=transformer&start=24&serverId=server-1",
+        ),
+      );
+      assert.equal(response.status, 200);
+      const result = await response.json();
+      assert.equal(result.items[0].key, attachment.key);
+      assert.equal(result.items[0].library, "group:123");
+      assert.equal(result.start, 24);
+      assert.equal(result.nextStart, null);
+      assert.deepEqual(calls, [
+        "/api/groups/123/collections/COLL0002/items/top",
+        "/api/groups/123/items/PAPER001/children",
+      ]);
+    },
+    (url) => {
+      calls.push(url.pathname);
+      if (url.pathname.endsWith("/top")) {
+        assert.equal(url.searchParams.get("q"), "transformer");
+        assert.equal(url.searchParams.get("start"), "24");
+        assert.equal(url.searchParams.get("limit"), "24");
+        return json([parent], { "Total-Results": "25" });
+      }
+      return json([attachment]);
+    },
+  );
+});
+
+test("collection hierarchy keeps children under parents and safely handles orphaned or cyclic metadata", () => {
+  const result = zoteroCollectionTree([
+    { key: "COLL0002", name: "Child", parentKey: "COLL0001" },
+    { key: "COLL0001", name: "AI", parentKey: null },
+    { key: "ORPHAN01", name: "Orphan", parentKey: "MISSING1" },
+    { key: "CYCLE001", name: "Cycle one", parentKey: "CYCLE002" },
+    { key: "CYCLE002", name: "Cycle two", parentKey: "CYCLE001" },
+  ]);
+  assert.deepEqual(
+    result.slice(0, 2).map(({ key, depth }) => ({ key, depth })),
+    [
+      { key: "COLL0001", depth: 0 },
+      { key: "COLL0002", depth: 1 },
+    ],
+  );
+  assert.equal(result.length, 5);
+  assert.equal(new Set(result.map((value) => value.key)).size, 5);
+  assert.equal(result.find((value) => value.key === "ORPHAN01")?.depth, 0);
 });
 
 test("Zotero lists PDF-only children using parent titles without retrieving file paths or private fields", async () => {
@@ -253,7 +363,7 @@ test("metadata lookup concurrency never exceeds two and abort stops later batche
 test("guards reject cross-origin access and path/URL injection before contacting Zotero", async () => {
   await withApi(
     async () => {
-      for (const call of [libraries, items, pdf]) {
+      for (const call of [libraries, collections, items, pdf]) {
         assert.equal(
           (
             await call(
@@ -275,12 +385,19 @@ test("guards reject cross-origin access and path/URL injection before contacting
         "items?library=../../",
         "items?start=-1",
         "items?start=Infinity",
+        "items?collection=../../",
+        "items?collection=https://evil.example",
+        "collections?library=../../",
         `items?q=${"x".repeat(201)}`,
         "pdf?key=../../secret",
         "pdf?key=PDF00001&serverId=x%0Ainject",
         "pdf?key=PDF00001&library=http://evil.example",
       ]) {
-        const call = path.startsWith("pdf") ? pdf : items;
+        const call = path.startsWith("pdf")
+          ? pdf
+          : path.startsWith("collections")
+            ? collections
+            : items;
         assert.equal((await call(request(path))).status, 400);
       }
     },
@@ -318,6 +435,15 @@ test("disabled, offline, malformed, and instance-changed APIs produce safe actio
     async () =>
       assert.equal(
         (await items(request("items?serverId=old-instance"))).status,
+        409,
+      ),
+    () => json([]),
+  );
+  await withApi(
+    async () =>
+      assert.equal(
+        (await collections(request("collections?serverId=old-instance")))
+          .status,
         409,
       ),
     () => json([]),
@@ -451,7 +577,11 @@ test("saved references partition sessions by Zotero instance/library and cannot 
   assert.deepEqual(readZoteroReference(JSON.stringify(pdf)), pdf);
   assert.deepEqual(
     readZoteroReference(
-      JSON.stringify({ ...pdf, file: "https://evil.example", path: "/private" }),
+      JSON.stringify({
+        ...pdf,
+        file: "https://evil.example",
+        path: "/private",
+      }),
     ),
     pdf,
   );

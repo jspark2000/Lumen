@@ -228,11 +228,42 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem("lumen-desktop-verification")), "persisted");
   await page.getByRole("button", { name: "내 라이브러리", exact: true }).click();
   await expect(page.locator(".library-paper").filter({ hasText: "desktop-smoke" })).toBeVisible();
+  assert.equal((await fetch(`${origin}/api/zotero/collections?library=invalid`)).status, 400);
+  assert.equal((await fetch(`${origin}/api/zotero/items?collection=invalid`)).status, 400);
+  const collectionRequests = [];
+  await page.route("**/api/zotero/**", async (route) => {
+    assert.equal(route.request().method(), "GET");
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/libraries")) {
+      await route.fulfill({ json: { libraries: [{ id: "user", name: "내 라이브러리" }], serverId: "desktop-test" } });
+    } else if (url.pathname.endsWith("/collections")) {
+      await route.fulfill({ json: { collections: [
+        { key: "COLL0001", name: "AI", parentKey: null },
+        { key: "COLL0002", name: "Transformers", parentKey: "COLL0001" },
+      ], serverId: "desktop-test" } });
+    } else {
+      assert.ok(url.pathname.endsWith("/items"), "Browsing collections must only request metadata");
+      const collection = url.searchParams.get("collection");
+      collectionRequests.push(collection);
+      await route.fulfill({ json: {
+        items: [{ key: "PDF00001", library: "user", serverId: "desktop-test", title: collection ? "Transformer Collection Paper" : "All Library Paper", name: "paper.pdf" }],
+        start: 0, nextStart: null, serverId: "desktop-test",
+      } });
+    }
+  });
+  await page.getByRole("tab", { name: "Zotero", exact: true }).click();
+  await expect(page.locator(".zotero-paper")).toHaveText("All Library Paper");
+  const collections = page.getByRole("navigation", { name: "Zotero 컬렉션", exact: true });
+  await expect(collections.getByRole("button", { name: "Transformers", exact: true })).toHaveAttribute("data-depth", "1");
+  await collections.getByRole("button", { name: "Transformers", exact: true }).click();
+  await expect(page.locator(".zotero-paper")).toHaveText("Transformer Collection Paper");
+  assert.deepEqual(collectionRequests, [null, "COLL0002"]);
+  await page.screenshot({ path: join(projectRoot, "test-results/desktop-zotero-collections.png") });
   await application.close();
   application = undefined;
   await expect.poll(serverHasStopped, { timeout: 10000 }).toBe(true);
   assert.deepEqual(pageErrors, []);
-  console.log(`Desktop smoke passed: arm64 Electron (Node ${runtime.node}), matching title bar/native light and dark themes, PDF rendering/analysis worker, Swift/vImage UI captures and lifecycle, real CLI streaming, API origin checks, renderer isolation, IndexedDB/localStorage restoration, and server/Codex shutdown.`);
+  console.log(`Desktop smoke passed: arm64 Electron (Node ${runtime.node}), matching title bar/native light and dark themes, Zotero collection browsing/filtering, PDF rendering/analysis worker, Swift/vImage UI captures and lifecycle, real CLI streaming, API origin checks, renderer isolation, IndexedDB/localStorage restoration, and server/Codex shutdown.`);
 } finally {
   if (application) await application.close().catch(() => {});
   await rm(directory, { recursive: true, force: true });

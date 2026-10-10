@@ -1,22 +1,25 @@
 "use client";
 import { cn } from "@/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
   ChevronLeft,
   ChevronRight,
   FileText,
+  Folder,
   LoaderCircle,
   RefreshCw,
   Search,
 } from "lucide-react";
 import type {
   ZoteroLibraries,
+  ZoteroCollection,
+  ZoteroCollections,
   ZoteroPage,
   ZoteroPdf,
 } from "@/lib/zotero-types";
-import { zoteroSourceId } from "@/lib/zotero-types";
+import { zoteroCollectionTree, zoteroSourceId } from "@/lib/zotero-types";
 import { Button } from "./ui/button";
 
 async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -40,25 +43,41 @@ export default function ZoteroLibrary({
 }) {
   const [connection, setConnection] = useState<ZoteroLibraries | null>(null);
   const [library, setLibrary] = useState("user");
+  const [collection, setCollection] = useState("");
+  const [collections, setCollections] = useState<ZoteroCollection[] | null>(
+    null,
+  );
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [start, setStart] = useState(0);
   const [previous, setPrevious] = useState<number[]>([]);
-  const [result, setResult] = useState<ZoteroPage | null>(null);
+  const [response, setResponse] = useState<{
+    scope: string;
+    page: ZoteroPage;
+  } | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<{
+    scope: string;
+    message: string;
+  } | null>(null);
   const [opening, setOpening] = useState("");
   const [openError, setOpenError] = useState("");
   const openController = useRef<AbortController | null>(null);
   const bootstrap = useRef<ZoteroLibraries | null>(null);
   const appliedRefresh = useRef(-1);
+  const collectionCache = useRef(new Map<string, ZoteroCollections>());
+  const collectionRows = useMemo(
+    () => zoteroCollectionTree(collections || []),
+    [collections],
+  );
+  const scope = JSON.stringify([library, collection, search, start, refresh]);
+  const result = response?.scope === scope ? response.page : null;
+  const error = failure?.scope === scope ? failure.message : "";
+  const loading = !result && !error;
 
   useEffect(() => {
     const nextSearch = query.trim();
     if (nextSearch === search) return;
-    openController.current?.abort();
-    setOpening("");
     const timer = setTimeout(() => {
       setSearch(nextSearch);
       setStart(0);
@@ -68,10 +87,6 @@ export default function ZoteroLibrary({
   }, [query, search]);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    setOpenError("");
-    setResult(null);
     void (async () => {
       try {
         let connected = bootstrap.current;
@@ -83,6 +98,7 @@ export default function ZoteroLibrary({
           controller.signal.throwIfAborted();
           bootstrap.current = connected;
           appliedRefresh.current = refresh;
+          collectionCache.current.clear();
           setConnection(connected);
         }
         const currentLibrary = connected.libraries.some(
@@ -92,6 +108,31 @@ export default function ZoteroLibrary({
           : "user";
         if (currentLibrary !== library) {
           setLibrary(currentLibrary);
+          setCollection("");
+          setCollections(null);
+          setStart(0);
+          setPrevious([]);
+          return;
+        }
+        let available = collectionCache.current.get(currentLibrary);
+        if (!available) {
+          const params = new URLSearchParams({ library: currentLibrary });
+          if (connected.serverId) params.set("serverId", connected.serverId);
+          available = await getJson<ZoteroCollections>(
+            `/api/zotero/collections?${params}`,
+            controller.signal,
+          );
+          controller.signal.throwIfAborted();
+          collectionCache.current.set(currentLibrary, available);
+        }
+        setCollections(available.collections);
+        if (
+          collection &&
+          !available.collections.some((value) => value.key === collection)
+        ) {
+          setCollection("");
+          setStart(0);
+          setPrevious([]);
           return;
         }
         const params = new URLSearchParams({
@@ -99,27 +140,39 @@ export default function ZoteroLibrary({
           q: search,
           start: String(start),
         });
+        if (collection) params.set("collection", collection);
         if (connected.serverId) params.set("serverId", connected.serverId);
         const page = await getJson<ZoteroPage>(
           `/api/zotero/items?${params}`,
           controller.signal,
         );
         controller.signal.throwIfAborted();
-        setResult(page);
+        setResponse({ scope, page });
+        setFailure(null);
+        setOpenError("");
       } catch (error) {
         if (!controller.signal.aborted)
-          setError(
-            error instanceof Error
-              ? error.message
-              : "Zotero 연결에 실패했습니다.",
-          );
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
+          setFailure({
+            scope,
+            message:
+              error instanceof Error
+                ? error.message
+                : "Zotero 연결에 실패했습니다.",
+          });
       }
     })();
     return () => controller.abort();
-  }, [library, search, start, refresh]);
+  }, [library, collection, search, start, refresh, scope]);
   useEffect(() => () => openController.current?.abort(), []);
+
+  const chooseCollection = (key: string) => {
+    openController.current?.abort();
+    setOpening("");
+    setOpenError("");
+    setCollection(key);
+    setStart(0);
+    setPrevious([]);
+  };
 
   const open = async (pdf: ZoteroPdf) => {
     openController.current?.abort();
@@ -150,10 +203,16 @@ export default function ZoteroLibrary({
         <Search size={17} />
         <input
           aria-label="Zotero 라이브러리 검색"
-          placeholder="논문 제목으로 검색…"
+          placeholder={
+            collection ? "선택한 컬렉션에서 검색…" : "논문 제목으로 검색…"
+          }
           maxLength={200}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            openController.current?.abort();
+            setOpening("");
+            setQuery(event.target.value);
+          }}
         />
       </div>
       <div
@@ -171,6 +230,8 @@ export default function ZoteroLibrary({
               openController.current?.abort();
               setOpening("");
               setLibrary(event.target.value);
+              setCollection("");
+              setCollections(null);
               setStart(0);
               setPrevious([]);
             }}
@@ -202,125 +263,203 @@ export default function ZoteroLibrary({
           <RefreshCw size={15} />
         </Button>
       </div>
-      {loading ? (
-        <div
-          className="library-state flex items-center justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7]"
-          role="status"
-        >
-          <LoaderCircle size={20} className="spin animate-reader-spin" />
-          Zotero를 불러오는 중
-        </div>
-      ) : error ? (
-        <div
-          className={cn(
-            "library-state flex justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7] zotero-error items-stretch",
-            "[&_p]:m-0",
-            "[&_button]:self-center",
-          )}
-          role="alert"
-        >
-          <p>{error}</p>
-          <p>
-            Zotero 설정 → 고급에서 ‘이 컴퓨터의 다른 응용 프로그램이 Zotero와
-            통신하도록 허용’을 켜 주세요.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setRefresh((value) => value + 1)}
-          >
-            다시 연결
-          </Button>
-        </div>
-      ) : (
-        <>
-          {openError && (
+      <div
+        className={cn(
+          "zotero-browser",
+          collections !== null &&
+            "grid grid-cols-[168px_minmax(0,1fr)] gap-4 mobile:grid-cols-1",
+        )}
+      >
+        {collections !== null && (
+          <>
+            <nav
+              aria-label="Zotero 컬렉션"
+              className="zotero-collections min-w-0 border-r border-border pr-3 mobile:hidden"
+            >
+              <p className="mb-2 text-[10px] font-medium text-subtle">컬렉션</p>
+              <div className="max-h-96 overflow-y-auto">
+                <button
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-[5px] px-2 py-2 text-left text-[11px] text-foreground hover:bg-accent",
+                    !collection && "bg-accent font-medium",
+                  )}
+                  aria-pressed={!collection}
+                  onClick={() => chooseCollection("")}
+                >
+                  <FileText size={14} className="shrink-0 text-subtle" />
+                  전체 논문
+                </button>
+                {collectionRows.map((value) => (
+                  <button
+                    key={value.key}
+                    className={cn(
+                      "zotero-collection flex w-full items-center gap-2 rounded-[5px] py-2 pr-2 text-left text-[11px] text-foreground hover:bg-accent",
+                      collection === value.key && "bg-accent font-medium",
+                    )}
+                    style={{ paddingLeft: 8 + Math.min(value.depth, 6) * 12 }}
+                    title={value.name}
+                    aria-pressed={collection === value.key}
+                    data-collection-key={value.key}
+                    data-depth={value.depth}
+                    onClick={() => chooseCollection(value.key)}
+                  >
+                    <Folder size={14} className="shrink-0 text-subtle" />
+                    <span className="min-w-0 truncate">{value.name}</span>
+                  </button>
+                ))}
+                {!collectionRows.length && (
+                  <p className="px-2 py-3 text-[11px] text-subtle">
+                    컬렉션이 없습니다.
+                  </p>
+                )}
+              </div>
+            </nav>
+            <label className="hidden min-w-0 items-center gap-2 text-[11px] text-subtle mobile:flex">
+              <Folder size={15} className="shrink-0" />
+              <select
+                className="min-w-0 flex-1 rounded-[6px] border border-border bg-background px-2.5 py-2 text-[12px] text-foreground"
+                aria-label="Zotero 컬렉션 선택"
+                value={collection}
+                onChange={(event) => chooseCollection(event.target.value)}
+              >
+                <option value="">전체 논문</option>
+                {collectionRows.map((value) => (
+                  <option
+                    key={value.key}
+                    value={value.key}
+                  >{`${"　".repeat(Math.min(value.depth, 6))}${value.name}`}</option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
+        <div className="zotero-results min-w-0">
+          {loading ? (
+            <div
+              className="library-state flex items-center justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7]"
+              role="status"
+            >
+              <LoaderCircle size={20} className="spin animate-reader-spin" />
+              Zotero를 불러오는 중
+            </div>
+          ) : error ? (
             <div
               className={cn(
-                "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
-                "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
-                "dark:bg-[#392e2b] dark:border-[#584237]",
+                "library-state flex justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7] zotero-error items-stretch",
+                "[&_p]:m-0",
+                "[&_button]:self-center",
               )}
               role="alert"
             >
-              {openError}
-            </div>
-          )}
-          {!result?.items.length && (
-            <div className="library-state flex items-center justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7]">
-              {result?.nextStart !== null && result?.nextStart !== undefined
-                ? "이 페이지에 PDF가 없습니다."
-                : search
-                  ? "검색 결과에 PDF가 없습니다."
-                  : "PDF 첨부 파일이 없습니다."}
-            </div>
-          )}
-          {result?.items.map((pdf) => (
-            <button
-              className={cn(
-                "library-paper border-0 flex w-full gap-[13px] items-center py-3.5 px-2.5 text-left border-b-1 border-solid border-b-border rounded-[5px]",
-                "[&:hover]:bg-accent",
-                "[&_>_span:nth-child(2)]:min-w-0",
-                "[&_strong]:block [&_strong]:text-foreground [&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-ellipsis [&_strong]:overflow-hidden [&_strong]:whitespace-nowrap [&_strong]:max-w-95",
-                "[&_>_svg]:ml-auto [&_>_svg]:text-[#9f9f9f]",
-                "mobile:[&_strong]:max-w-[235px]",
-                "zotero-paper",
-                "[&:disabled]:opacity-65 [&:disabled]:cursor-wait",
-              )}
-              key={pdf.key}
-              data-zotero-key={pdf.key}
-              title={`${pdf.title} · ${pdf.name}`}
-              disabled={!!opening}
-              onClick={() => void open(pdf)}
-            >
-              <span className="library-file-icon w-7 h-7 grid place-items-center text-[#a0a0a0]">
-                <FileText size={21} />
-              </span>
-              <span>
-                <strong>{pdf.title}</strong>
-              </span>
-              {opening === pdf.key ? (
-                <LoaderCircle size={17} className="spin animate-reader-spin" />
-              ) : activeId === zoteroSourceId(pdf) ? (
-                <Check size={17} />
-              ) : (
-                <ArrowRight size={17} />
-              )}
-            </button>
-          ))}
-          {(previous.length > 0 || result?.nextStart != null) && (
-            <div className="zotero-pagination flex items-center justify-between gap-3 text-[11px] text-subtle mt-4 mr-0 mb-0 ml-0">
+              <p>{error}</p>
+              <p>
+                Zotero 설정 → 고급에서 ‘이 컴퓨터의 다른 응용 프로그램이
+                Zotero와 통신하도록 허용’을 켜 주세요.
+              </p>
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                aria-label="Zotero 이전 페이지"
-                disabled={!previous.length || !!opening}
-                onClick={() => {
-                  setStart(previous.at(-1)!);
-                  setPrevious((values) => values.slice(0, -1));
-                }}
+                onClick={() => setRefresh((value) => value + 1)}
               >
-                <ChevronLeft size={15} />
-                이전
-              </Button>
-              <span>{previous.length + 1}페이지</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Zotero 다음 페이지"
-                disabled={result?.nextStart == null || !!opening}
-                onClick={() => {
-                  setPrevious((values) => [...values, start]);
-                  setStart(result!.nextStart!);
-                }}
-              >
-                다음
-                <ChevronRight size={15} />
+                다시 연결
               </Button>
             </div>
+          ) : (
+            <>
+              {openError && (
+                <div
+                  className={cn(
+                    "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
+                    "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                    "dark:bg-[#392e2b] dark:border-[#584237]",
+                  )}
+                  role="alert"
+                >
+                  {openError}
+                </div>
+              )}
+              {!result?.items.length && (
+                <div className="library-state flex items-center justify-center flex-col gap-3 min-h-30 py-6 px-3.5 text-center text-[12px] text-subtle leading-[1.7]">
+                  {result?.nextStart !== null && result?.nextStart !== undefined
+                    ? "이 페이지에 PDF가 없습니다."
+                    : search
+                      ? "검색 결과에 PDF가 없습니다."
+                      : collection
+                        ? "이 컬렉션에 PDF 첨부 파일이 없습니다."
+                        : "PDF 첨부 파일이 없습니다."}
+                </div>
+              )}
+              {result?.items.map((pdf) => (
+                <button
+                  className={cn(
+                    "library-paper border-0 flex w-full gap-[13px] items-center py-3.5 px-2.5 text-left border-b-1 border-solid border-b-border rounded-[5px]",
+                    "[&:hover]:bg-accent",
+                    "[&_>_span:nth-child(2)]:min-w-0",
+                    "[&_strong]:block [&_strong]:text-foreground [&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-ellipsis [&_strong]:overflow-hidden [&_strong]:whitespace-nowrap [&_strong]:max-w-95",
+                    "[&_>_svg]:ml-auto [&_>_svg]:text-[#9f9f9f]",
+                    "mobile:[&_strong]:max-w-[235px]",
+                    "zotero-paper",
+                    "[&:disabled]:opacity-65 [&:disabled]:cursor-wait",
+                  )}
+                  key={pdf.key}
+                  data-zotero-key={pdf.key}
+                  title={`${pdf.title} · ${pdf.name}`}
+                  disabled={!!opening}
+                  onClick={() => void open(pdf)}
+                >
+                  <span className="library-file-icon w-7 h-7 grid place-items-center text-[#a0a0a0]">
+                    <FileText size={21} />
+                  </span>
+                  <span>
+                    <strong>{pdf.title}</strong>
+                  </span>
+                  {opening === pdf.key ? (
+                    <LoaderCircle
+                      size={17}
+                      className="spin animate-reader-spin"
+                    />
+                  ) : activeId === zoteroSourceId(pdf) ? (
+                    <Check size={17} />
+                  ) : (
+                    <ArrowRight size={17} />
+                  )}
+                </button>
+              ))}
+              {(previous.length > 0 || result?.nextStart != null) && (
+                <div className="zotero-pagination flex items-center justify-between gap-3 text-[11px] text-subtle mt-4 mr-0 mb-0 ml-0">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Zotero 이전 페이지"
+                    disabled={!previous.length || !!opening}
+                    onClick={() => {
+                      setStart(previous.at(-1)!);
+                      setPrevious((values) => values.slice(0, -1));
+                    }}
+                  >
+                    <ChevronLeft size={15} />
+                    이전
+                  </Button>
+                  <span>{previous.length + 1}페이지</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Zotero 다음 페이지"
+                    disabled={result?.nextStart == null || !!opening}
+                    onClick={() => {
+                      setPrevious((values) => [...values, start]);
+                      setStart(result!.nextStart!);
+                    }}
+                  >
+                    다음
+                    <ChevronRight size={15} />
+                  </Button>
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

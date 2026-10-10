@@ -53,6 +53,11 @@ async function mockZotero(page: Page) {
     filePresent: true,
     title: reference.title,
     changed: false,
+    collections: [
+      { key: "COLL0001", name: "AI", parentKey: null },
+      { key: "COLL0002", name: "Transformers", parentKey: "COLL0001" },
+      { key: "EMPTY001", name: "Empty", parentKey: null },
+    ],
   };
   await page.route("**/api/zotero/**", async (route) => {
     const url = new URL(route.request().url());
@@ -79,23 +84,42 @@ async function mockZotero(page: Page) {
               },
             },
       );
+    } else if (url.pathname.endsWith("/collections")) {
+      await route.fulfill({
+        json: {
+          collections:
+            url.searchParams.get("library") === "group:123"
+              ? [{ key: "GROUP001", name: "Group Collection", parentKey: null }]
+              : state.collections,
+          serverId: "server-1",
+        },
+      });
     } else if (url.pathname.endsWith("/items")) {
       const start = Number(url.searchParams.get("start"));
       const q = url.searchParams.get("q") || "";
+      const collection = url.searchParams.get("collection");
       await route.fulfill({
         json: {
           items:
-            q === "missing"
+            q === "missing" || collection === "EMPTY001"
               ? []
               : [
                   {
                     ...reference,
                     library: url.searchParams.get("library") || "user",
-                    title: start ? "Older Zotero Paper" : state.title,
+                    title: start
+                      ? "Older Zotero Paper"
+                      : collection === "COLL0001"
+                        ? "AI Collection Paper"
+                        : collection === "COLL0002"
+                          ? "Transformer Collection Paper"
+                          : collection === "GROUP001"
+                            ? "Group Collection Paper"
+                            : state.title,
                   },
                 ],
           start,
-          nextStart: !start && !q ? 24 : null,
+          nextStart: !start && !q && collection !== "EMPTY001" ? 24 : null,
           serverId: "server-1",
         },
       });
@@ -264,6 +288,198 @@ test("Zotero search debounces, pagination stays bounded, and group selection/ref
     .toBe("zotero:server-1:group:123:PDF00001");
 });
 
+test("collections show hierarchy and scope papers, search, pagination, refresh, and library changes", async ({
+  page,
+}) => {
+  const { requests, state } = await mockZotero(page);
+  await ready(page);
+  await showZotero(page);
+  const navigation = page.getByRole("navigation", {
+    name: "Zotero 컬렉션",
+    exact: true,
+  });
+  await expect(navigation).toBeVisible();
+  await expect(
+    navigation.getByRole("button", { name: "전체 논문", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    navigation.getByRole("button", { name: "Transformers", exact: true }),
+  ).toHaveAttribute("data-depth", "1");
+  await navigation.getByRole("button", { name: "AI", exact: true }).click();
+  await expect(page.locator(".zotero-paper")).toHaveText("AI Collection Paper");
+  await page
+    .getByRole("button", { name: "Zotero 다음 페이지", exact: true })
+    .click();
+  await expect(page.locator(".zotero-paper")).toHaveText("Older Zotero Paper");
+  await navigation
+    .getByRole("button", { name: "Transformers", exact: true })
+    .click();
+  await expect(page.locator(".zotero-paper")).toHaveText(
+    "Transformer Collection Paper",
+  );
+  const lastItems = () =>
+    requests.filter((value) => value.path.endsWith("/items")).at(-1)!;
+  expect(lastItems().query.get("collection")).toBe("COLL0002");
+  expect(lastItems().query.get("start")).toBe("0");
+  const search = page.getByRole("textbox", { name: "Zotero 라이브러리 검색" });
+  await search.fill("missing");
+  await expect(
+    page.getByText("검색 결과에 PDF가 없습니다.", { exact: true }),
+  ).toBeVisible();
+  expect(lastItems().query.get("collection")).toBe("COLL0002");
+  expect(lastItems().query.get("q")).toBe("missing");
+  await search.fill("");
+  await expect(page.locator(".zotero-paper")).toHaveText(
+    "Transformer Collection Paper",
+  );
+  expect(
+    requests.filter((value) => value.path.endsWith("/collections")),
+  ).toHaveLength(1);
+  await navigation.getByRole("button", { name: "Empty", exact: true }).click();
+  await expect(
+    page.getByText("이 컬렉션에 PDF 첨부 파일이 없습니다.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".zotero-paper")).toHaveCount(0);
+  state.collections = state.collections.filter(
+    (value) => value.key !== "EMPTY001",
+  );
+  state.collections[0].name = "Updated AI";
+  await page
+    .getByRole("button", { name: "Zotero 새로고침", exact: true })
+    .click();
+  await expect(
+    navigation.getByRole("button", { name: "Updated AI", exact: true }),
+  ).toBeVisible();
+  await expect(
+    navigation.getByRole("button", { name: "Empty", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".zotero-paper")).toHaveText("A Zotero Paper");
+  expect(lastItems().query.has("collection")).toBe(false);
+  await navigation
+    .getByRole("button", { name: "Transformers", exact: true })
+    .click();
+  await expect(page.locator(".zotero-paper")).toHaveText(
+    "Transformer Collection Paper",
+  );
+  await page
+    .getByRole("combobox", { name: "Zotero 라이브러리 선택", exact: true })
+    .selectOption("group:123");
+  await expect(
+    navigation.getByRole("button", { name: "Group Collection", exact: true }),
+  ).toBeVisible();
+  await expect(
+    navigation.getByRole("button", { name: "Transformers", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".zotero-paper")).toHaveText("A Zotero Paper");
+  expect(lastItems().query.has("collection")).toBe(false);
+  await navigation
+    .getByRole("button", { name: "Group Collection", exact: true })
+    .click();
+  await expect(page.locator(".zotero-paper")).toHaveText(
+    "Group Collection Paper",
+  );
+  expect(lastItems().query.get("library")).toBe("group:123");
+  expect(lastItems().query.get("collection")).toBe("GROUP001");
+  await page.locator(".zotero-paper").click();
+  await expect(page.locator(".sidebar-paper p")).toHaveText("zotero-paper.pdf");
+  await expect(page.locator(".paper-page-count")).toHaveText("1페이지");
+  expect(
+    requests
+      .filter((value) => value.path.endsWith("/pdf"))
+      .map((value) => value.method),
+  ).toEqual(["HEAD", "GET"]);
+});
+
+test("a late collection response cannot replace the newly selected collection", async ({
+  page,
+}) => {
+  await mockZotero(page);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requested = false;
+  await page.route("**/api/zotero/items?*", async (route) => {
+    if (
+      new URL(route.request().url()).searchParams.get("collection") !==
+      "COLL0001"
+    )
+      return route.fallback();
+    requested = true;
+    await pending;
+    await route
+      .fulfill({
+        json: {
+          items: [{ ...reference, title: "Stale collection paper" }],
+          start: 0,
+          nextStart: null,
+        },
+      })
+      .catch(() => {});
+  });
+  await ready(page);
+  await showZotero(page);
+  const navigation = page.getByRole("navigation", {
+    name: "Zotero 컬렉션",
+    exact: true,
+  });
+  await navigation.getByRole("button", { name: "AI", exact: true }).click();
+  await expect.poll(() => requested).toBe(true);
+  await navigation
+    .getByRole("button", { name: "Transformers", exact: true })
+    .click();
+  await expect(page.locator(".zotero-paper")).toHaveText(
+    "Transformer Collection Paper",
+  );
+  release();
+  await page.waitForTimeout(300);
+  await expect(page.locator(".zotero-paper")).toHaveText(
+    "Transformer Collection Paper",
+  );
+  await expect(
+    navigation.getByRole("button", { name: "Transformers", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("switching collections cancels a pending PDF lookup and keeps the current paper", async ({
+  page,
+}) => {
+  await mockZotero(page);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requested = false;
+  await page.route("**/api/zotero/pdf?*", async (route) => {
+    if (route.request().method() !== "HEAD") return route.fallback();
+    requested = true;
+    await pending;
+    await route
+      .fulfill({ status: 200, headers: { "Content-Length": "1024" } })
+      .catch(() => {});
+  });
+  await ready(page);
+  await showZotero(page);
+  await expect(page.locator(".zotero-paper")).toBeVisible();
+  await page.locator(".zotero-paper").click();
+  await expect.poll(() => requested).toBe(true);
+  await page
+    .getByRole("navigation", { name: "Zotero 컬렉션", exact: true })
+    .getByRole("button", { name: "Transformers", exact: true })
+    .click();
+  await expect(page.locator(".zotero-paper")).toHaveText(
+    "Transformer Collection Paper",
+  );
+  release();
+  await page.waitForTimeout(300);
+  await expect(page.locator(".sidebar-paper p")).toHaveText(
+    "Vaswani et al. · 2017",
+  );
+  expect(
+    await page.evaluate(() => localStorage.getItem("lumen-active-zotero")),
+  ).toBeNull();
+});
+
 test("offline/disabled Zotero shows setup and reconnect without affecting the local library", async ({
   page,
 }) => {
@@ -357,6 +573,15 @@ test("Zotero tabs remain usable on mobile and unsupported write methods are reje
     .click();
   await page.getByRole("tab", { name: "Zotero", exact: true }).click();
   await expect(page.locator(".zotero-paper")).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Zotero 컬렉션", exact: true }),
+  ).toBeHidden();
+  await page
+    .getByRole("combobox", { name: "Zotero 컬렉션 선택", exact: true })
+    .selectOption("COLL0002");
+  await expect(page.locator(".zotero-paper")).toHaveText(
+    "Transformer Collection Paper",
+  );
   const dialog = (await page
     .getByRole("dialog", { name: "라이브러리", exact: true })
     .boundingBox())!;
@@ -367,7 +592,12 @@ test("Zotero tabs remain usable on mobile and unsupported write methods are reje
   await expect(
     page.getByRole("tab", { name: "Zotero", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-  for (const path of ["libraries", "items", "pdf?key=PDF00001"]) {
+  for (const path of [
+    "libraries",
+    "collections",
+    "items",
+    "pdf?key=PDF00001",
+  ]) {
     const result = await request.post(`/api/zotero/${path}`, { data: {} });
     expect(result.status()).toBe(405);
   }
