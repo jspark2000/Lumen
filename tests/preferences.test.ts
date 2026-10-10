@@ -1,0 +1,70 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  DEFAULT_PREFERENCES,
+  getAISettings,
+  isValidModel,
+  readPreferences,
+} from "../src/lib/preferences";
+
+test("old reader preferences preserve translation inheritance and unrelated settings", () => {
+  const restored = readPreferences({
+    accent: "#4775b4",
+    reasoning: "high",
+    fonts: { translation: 19 },
+  });
+  assert.equal(restored.translationModel, "");
+  assert.equal(restored.accent, "#4775b4");
+  assert.equal(restored.fonts.translation, 19);
+  assert.equal(restored.reasoning, "high");
+  assert.deepEqual(getAISettings("chat-model", restored, true), {
+    model: "chat-model",
+    reasoning: "high",
+  });
+  assert.deepEqual(getAISettings("", DEFAULT_PREFERENCES, true), {});
+});
+
+test("independent translation models never inherit a chat-only reasoning override", () => {
+  const preferences = readPreferences({
+    translationModel: "translation-model",
+    reasoning: "max",
+  });
+  assert.deepEqual(getAISettings("chat-model", preferences, true), {
+    model: "translation-model",
+  });
+  assert.deepEqual(getAISettings("chat-model", preferences), {
+    model: "chat-model",
+    reasoning: "max",
+  });
+  assert.equal(preferences.reasoning, "max");
+});
+
+test("translation model names restore only safe bounded identifiers", () => {
+  for (const model of [
+    "",
+    "gpt-6-luna",
+    "provider/custom-v2:fast",
+    "x".repeat(100),
+  ]) {
+    assert.ok(isValidModel(model));
+    assert.equal(
+      readPreferences({ translationModel: model }).translationModel,
+      model,
+    );
+  }
+  for (const model of [
+    "invalid model --flag",
+    'model";command',
+    "x".repeat(101),
+    123,
+    null,
+    {},
+    ["model"],
+  ]) {
+    assert.ok(!isValidModel(model));
+    assert.equal(
+      readPreferences({ translationModel: model }).translationModel,
+      "",
+    );
+  }
+});

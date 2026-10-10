@@ -1,0 +1,75 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 754 >>
+stream
+BT /F1 8 Tf 60 765 Td (RUNNING HEADER Boundary Paper) Tj ET
+BT /F1 18 Tf 60 730 Td (Boundary research paper) Tj ET
+BT /F1 10 Tf 60 700 Td (Test Author) Tj ET
+BT /F1 10 Tf 60 685 Td (Research Lab author@example.com) Tj ET
+BT /F1 12 Tf 60 645 Td (Abstract) Tj ET
+BT /F1 10 Tf 60 620 Td (The model improves accuracy without extra supervision.) Tj ET
+BT /F1 12 Tf 60 580 Td (1 Introduction) Tj ET
+BT /F1 10 Tf 60 550 Td (Recurrent networks have been established as approaches in sequence) Tj ET
+BT /F1 8 Tf 60 125 Td (* First-page footnote should never be translated.) Tj ET
+BT /F1 8 Tf 60 113 Td (This is the continuation of the footnote, not the body.) Tj ET
+BT /F1 8 Tf 60 55 Td (Copyright 2026 Research Conference) Tj ET
+BT /F1 10 Tf 300 30 Td (1) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 474 >>
+stream
+BT /F1 8 Tf 60 765 Td (RUNNING HEADER Boundary Paper) Tj ET
+BT /F1 10 Tf 60 710 Td (modeling and machine translation [35].) Tj ET
+BT /F1 10 Tf 60 670 Td (This separate paragraph only belongs to the second page.) Tj ET
+BT /F1 10 Tf 60 650 Td (All other sentences on this page end normally.) Tj ET
+BT /F1 8 Tf 60 125 Td (* Second-page footnote should never be translated.) Tj ET
+BT /F1 8 Tf 60 55 Td (Copyright 2026 Research Conference) Tj ET
+BT /F1 10 Tf 300 30 Td (2) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 281 >>
+stream
+BT /F1 8 Tf 60 765 Td (RUNNING HEADER Boundary Paper) Tj ET
+BT /F1 12 Tf 60 710 Td (2 Experiments) Tj ET
+BT /F1 10 Tf 60 680 Td (The third page describes unrelated experiments.) Tj ET
+BT /F1 8 Tf 60 55 Td (Copyright 2026 Research Conference) Tj ET
+BT /F1 10 Tf 300 30 Td (3) Tj ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000323 00000 n 
+0000001127 00000 n 
+0000001253 00000 n 
+0000001777 00000 n 
+0000001903 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+2234
+%%EOF
