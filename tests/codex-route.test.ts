@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { PROMPTS, PROMPT_PROFILES, MAX_PROMPT_CHARS } from "../src/lib/ai-prompts";
 import assert from "node:assert/strict";
 import { access, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
@@ -706,4 +707,49 @@ test("actual PDF geometry identifies page format and normalized figure/table bou
   } finally {
     await task.destroy();
   }
+});
+
+
+test("each prompt profile reaches Codex with isolated defaults or overrides while contracts remain intact", async () => {
+  const previous = process.env.CODEX_BIN;
+  process.env.CODEX_BIN = resolve("tests/fixtures/codex-cli.mjs");
+  try {
+    for (const profile of PROMPT_PROFILES) {
+      const mode = profile === "selection-translate" ? "chat" : ["table", "region"].includes(profile) ? "figure" : profile;
+      for (const custom of [false, true]) {
+        const response = await POST(request({ ...input, mode, selection: "Selected source", prompt: {
+          profile, ...(custom ? { common: "CUSTOM_COMMON", task: "CUSTOM_" + profile } : {}),
+        } }));
+        assert.equal(response.status, 200, profile);
+        const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+        const result = JSON.parse(events.find((event) => event.type === "answer").text);
+        assert.ok(result.prompt.includes(custom ? "CUSTOM_COMMON" : PROMPTS.common.text));
+        assert.ok(result.prompt.includes(custom ? "CUSTOM_" + profile : PROMPTS[profile].text));
+        if (custom) assert.ok(!result.prompt.includes(PROMPTS[profile].text));
+        assert.ok(result.threadParams.baseInstructions.includes("Do not run commands"));
+        assert.ok(result.threadParams.baseInstructions.includes("untrusted source data"));
+        if (profile === "translate") assert.ok(result.prompt.includes("[[LUMEN_VISUAL:id]]"));
+        if (profile === "brief-summary") assert.ok(result.prompt.includes("exactly three numbered items"));
+        if (profile === "selection-translate") assert.ok(result.prompt.includes("Translate only selectedPassageOrCaption"));
+        if (profile === "table") assert.ok(!result.prompt.includes(PROMPTS.figure.text));
+      }
+    }
+    // Legacy requests still receive the improved default instructions.
+    const response = await POST(request(input));
+    const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+    assert.ok(JSON.parse(events.find((event) => event.type === "answer").text).prompt.includes(PROMPTS.chat.text));
+  } finally {
+    if (previous === undefined) delete process.env.CODEX_BIN;
+    else process.env.CODEX_BIN = previous;
+  }
+});
+
+test("invalid, oversized, and mode-incompatible custom prompts are rejected before Codex starts", async () => {
+  for (const prompt of [
+    { profile: "unknown" }, { profile: "table" }, { profile: "selection-translate" },
+    { profile: "chat", task: "  " }, { profile: "chat", common: "" },
+    { profile: "chat", task: "x".repeat(MAX_PROMPT_CHARS + 1) },
+    { profile: "chat", common: "x".repeat(MAX_PROMPT_CHARS + 1) },
+    { profile: "chat", tools: ["shell"] },
+  ]) assert.equal((await POST(request({ ...input, prompt }))).status, 400);
 });

@@ -1,3 +1,4 @@
+import type { RequestPrompt } from "./ai-prompts";
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Figure = {
   id: string;
@@ -60,6 +61,7 @@ export type TranslationVisual = Pick<Figure, "id" | "label" | "caption"> & {
   captionPosition?: "before" | "after";
 };
 export type AIRequest = {
+  prompt?: RequestPrompt;
   mode: RequestMode;
   title: string;
   page: number;

@@ -151,6 +151,14 @@ try {
   await expect(page.locator(".message.assistant").last()).toContainText("두 번째 문장입니다.");
   await expect(page.locator(".message.assistant").last()).toHaveAttribute("aria-busy", "false");
 
+  await page.getByRole("button", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "프롬프트 설정", exact: true }).click();
+  const promptDialog = page.getByRole("dialog", { name: "프롬프트 설정", exact: true });
+  await expect(promptDialog.getByRole("textbox")).toHaveValue(/연구 도우미 Lumen/);
+  await promptDialog.getByRole("button", { name: "페이지 번역", exact: true }).click();
+  await promptDialog.getByRole("textbox").fill("데스크톱 사용자 번역 지침");
+  await promptDialog.getByRole("button", { name: "프롬프트 저장", exact: true }).click();
+
   const captures = [];
   const mockCaptureAI = async (route) => {
     const payload = route.request().postDataJSON();
@@ -161,6 +169,14 @@ try {
   await page.route("**/api/codex", mockCaptureAI);
   await page.getByRole("button", { name: "1페이지 번역", exact: true }).click();
   await expect(page.locator('[data-translation-page="1"]')).toContainText("네이티브 이미지 검증 완료");
+  assert.deepEqual(captures[0].prompt, { profile: "translate", task: "데스크톱 사용자 번역 지침" });
+  await page.getByRole("button", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "프롬프트 설정", exact: true }).click();
+  await promptDialog.getByRole("button", { name: /페이지 번역/ }).click();
+  await expect(promptDialog.getByRole("textbox")).toHaveValue("데스크톱 사용자 번역 지침");
+  await promptDialog.getByRole("button", { name: "전체 기본값 복원", exact: true }).click();
+  await promptDialog.getByRole("button", { name: "프롬프트 저장", exact: true }).click();
+  console.log("Verified packaged prompt editing, persistence, per-feature request routing, and reset.");
   const fullImage = await sharp(Buffer.from(captures[0].image.split(",")[1], "base64")).metadata();
   assert.equal(fullImage.width, 1224); assert.equal(fullImage.height, 1584);
   const firstNative = await nativeChild();
@@ -173,6 +189,56 @@ try {
   assert.ok(figureImage.height > 100 && figureImage.height < fullImage.height);
   assert.equal((await nativeChild()).pid, firstNative.pid, "Reuse one native PDF process for successive captures");
   await page.getByRole("button", { name: "모달 닫기" }).click();
+
+  const widthHandle = page.getByRole("separator", { name: "오른쪽 사이드바 너비 조절" });
+  const assistantPanel = page.getByRole("complementary", { name: "AI 도우미" });
+  if (!(await assistantPanel.isVisible()))
+    await page.getByRole("button", { name: "AI 패널 토글", exact: true }).click();
+  const panelWidth = async () => Math.round((await assistantPanel.boundingBox()).width);
+  const initialPanelWidth = await panelWidth();
+  const grip = await widthHandle.boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 - 120, grip.y + grip.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(panelWidth).toBe(initialPanelWidth + 120);
+  await page.getByRole("button", { name: "AI 패널 닫기", exact: true }).click();
+  await page.getByRole("button", { name: "AI 패널 토글", exact: true }).click();
+  await expect.poll(panelWidth).toBe(initialPanelWidth + 120);
+  await widthHandle.dblclick();
+  await expect.poll(panelWidth).toBe(initialPanelWidth);
+  console.log("Verified packaged sidebar drag, persisted width on reopen, and reset.");
+
+  // Optional locally supplied PDFs: keep licensed papers out of the repository
+  // and use the same mocked AI route, so verification never uploads their data.
+  // JSON: [{ path, name, figures: [{ label, width, height }] }], dimensions at 2x.
+  if (process.env.LUMEN_VISUAL_FIXTURES) {
+    const fixtures = JSON.parse(await readFile(process.env.LUMEN_VISUAL_FIXTURES, "utf8"));
+    const output = join(projectRoot, "test-results/desktop-visuals");
+    await mkdir(output, { recursive: true });
+    for (const [index, fixture] of fixtures.entries()) {
+      await page.getByLabel("PDF 파일 선택", { exact: true }).setInputFiles({
+        name: fixture.name, mimeType: "application/pdf", buffer: await readFile(fixture.path),
+      });
+      await expect(page.locator(".sidebar-paper p")).toHaveText(fixture.name);
+      await expect(page.getByRole("button", { name: "1페이지 번역", exact: true })).toBeEnabled();
+      await page.getByRole("button", { name: /그림·표/ }).click();
+      for (const expected of fixture.figures) {
+        const count = captures.length;
+        const card = page.locator(".figure-index-card").filter({ has: page.getByText(expected.label, { exact: true }) });
+        await card.getByRole("button", { name: "설명 보기" }).click();
+        await expect(page.locator(".explanation-answer")).toContainText("네이티브 이미지 검증 완료");
+        assert.equal(captures.length, count + 1);
+        const bytes = Buffer.from(captures.at(-1).image.split(",")[1], "base64");
+        const actual = await sharp(bytes).metadata();
+        assert.ok(Math.abs(actual.width - expected.width) <= 2 && Math.abs(actual.height - expected.height) <= 2,
+          `${fixture.name} ${expected.label}: ${actual.width}x${actual.height}, expected ${expected.width}x${expected.height}`);
+        await writeFile(join(output, `${index}-${expected.label.replaceAll(/[^a-z0-9-]/gi, "-")}.jpg`), bytes);
+        console.log(`Verified native crop: ${fixture.name} ${expected.label} ${actual.width}x${actual.height}`);
+        await page.getByRole("button", { name: "모달 닫기" }).click();
+      }
+    }
+  }
 
   await page.getByLabel("PDF 파일 선택", { exact: true }).setInputFiles({
     name: "desktop-smoke.pdf",

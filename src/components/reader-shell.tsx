@@ -89,6 +89,9 @@ import SelectionActions, { type SelectedPassage } from "./selection-actions";
 import ModelControls from "./model-controls";
 import TranslationModelControl from "./translation-model-control";
 import AppearanceControls from "./appearance-controls";
+import PromptSettings from "./prompt-settings";
+import { PROMPT_STORAGE_KEY, readPromptOverrides, requestPrompt, type PromptOverrides, type PromptProfile } from "@/lib/ai-prompts";
+import AssistantWidthHandle from "./assistant-width-handle";
 import {
   DEFAULT_PREFERENCES,
   FONT_GROUPS,
@@ -344,6 +347,7 @@ export default function ReaderShell() {
 type SelectionModal = {
   id: string;
   kind: "text" | "figure";
+  visualProfile?: "figure" | "table" | "region";
   title: string;
   page: number;
   selection: string;
@@ -399,6 +403,8 @@ function Workspace({
   const [rightOpen, setRightOpen] = useState(true);
   const [status, setStatus] = useState<CodexStatus | null>(null);
   const [settings, setSettings] = useState(false);
+  const [promptSettings, setPromptSettings] = useState(false);
+  const [promptOverrides, setPromptOverrides] = useState<PromptOverrides>({});
   const [shortcuts, setShortcuts] = useState(false);
   const [model, setModel] = useState("");
   const [models, setModels] = useState<CodexModel[]>([]);
@@ -468,6 +474,9 @@ function Workspace({
     if (window.matchMedia("(max-width: 760px)").matches) setRightOpen(false);
     void refreshStatus();
     setModel(localStorage.getItem("lumen-model") || "");
+    try {
+      setPromptOverrides(readPromptOverrides(JSON.parse(localStorage.getItem(PROMPT_STORAGE_KEY) || "null")));
+    } catch {}
     try {
       setPreferences(
         readPreferences(
@@ -663,6 +672,7 @@ function Workspace({
     number: number,
     overrides: Partial<AIRequest>,
     translation = overrides.mode === "translate",
+    profile: PromptProfile = overrides.mode || "chat",
   ): AIRequest => {
     const history = overrides.context === undefined && overrides.history
       ? boundHistory(overrides.history, { total: 1800, message: 900 })
@@ -685,6 +695,7 @@ function Workspace({
         : ""),
       ...getAISettings(model, preferences, translation),
       ...overrides,
+      prompt: requestPrompt(profile, promptOverrides),
       ...(history ? { history } : {}),
       ...(retrievalSource ? { retrievalSource } : {}),
     };
@@ -742,8 +753,8 @@ function Workspace({
       await run(payload(1, {
         mode, context, pageText: "", history: [],
         question: mode === "brief-summary"
-          ? "논문 전문을 읽고 연구 문제와 핵심 기여, 방법론, 주요 결과를 각각 한 문장씩 총 세 줄로 요약해 줘. 1, 2, 3번 항목만 쓰고 페이지 근거를 함께 표시해 줘."
-          : "논문 전체를 읽고 연구 문제, 핵심 기여, 방법론, 실험 결과와 수치, 한계와 결론을 페이지 근거와 함께 요약해 줘.",
+          ? "논문 전체를 세 줄로 요약해 줘."
+          : "논문 전체를 요약해 줘.",
       }), mode, (text) => setResult({ text, error: "요약이 완료되지 않았습니다. 다시 요약해 주세요." }));
       if (alive.current && currentOperation === operation.current)
         setResult((previous) => ({ text: previous.text }));
@@ -911,13 +922,14 @@ function Workspace({
           history,
           question:
             mode === "translate"
-              ? "선택한 문장만 자연스러운 학술 한국어로 번역해 줘. 번역문만 출력해 줘."
+              ? "선택한 문장만 번역해 줘."
               : questionText ||
                 (value.kind === "figure"
                   ? `${value.title}을 설명해 줘.`
                   : "이 문장을 쉽게 설명해 줘."),
         },
         mode === "translate",
+        mode === "translate" ? "selection-translate" : value.kind === "figure" ? value.visualProfile || "figure" : "explain",
       );
       const answer = await run(request, "modal", (answer) =>
         setModal((previous) =>
@@ -960,11 +972,13 @@ function Workspace({
     caption: string,
     rect?: Rect,
     autoExplain = true,
+    visualProfile: "figure" | "table" | "region" = "region",
   ) => {
     if (!ensureReady()) return;
     const value: SelectionModal = {
       id: crypto.randomUUID(),
       kind: "figure",
+      visualProfile,
       title: label,
       page: number,
       selection: caption,
@@ -1096,7 +1110,7 @@ function Workspace({
   );
   const viewerFigure = useStableCallback(
     (figure: Figure) =>
-      void openVisual(figure.page, figure.label, figure.caption, figure.rect),
+      void openVisual(figure.page, figure.label, figure.caption, figure.rect, true, figure.kind),
   );
   const viewerFigureQuestion = useStableCallback(
     (figure: Figure) =>
@@ -1106,6 +1120,7 @@ function Workspace({
         figure.caption,
         figure.rect,
         false,
+        figure.kind,
       ),
   );
 
@@ -1390,6 +1405,8 @@ function Workspace({
                           figure.label,
                           figure.caption,
                           figure.rect,
+                          true,
+                          figure.kind,
                         )
                       }
                       disabled={!!busy}
@@ -1566,6 +1583,7 @@ function Workspace({
         <div
           className={cn(
             "reader-columns grid grid-cols-[minmax(0,_1fr)_var(--panel-width)] flex-1 min-h-0",
+            "[&[data-assistant-resizing]_*]:cursor-col-resize! [&[data-assistant-resizing]_*]:select-none!",
             "mobile:grid-cols-[minmax(0,_1fr)] mobile:relative",
           )}
         >
@@ -1875,15 +1893,17 @@ function Workspace({
           {rightOpen && (
             <aside
               className={cn(
-                "assistant-panel border-0 flex flex-col min-h-0 bg-background border-l-1 border-solid border-l-border overflow-hidden",
+                "assistant-panel relative border-0 flex flex-col min-w-0 min-h-0 bg-background border-l-1 border-solid border-l-border overflow-hidden",
                 "dark:bg-background",
                 "mobile:absolute mobile:right-0 mobile:top-0 mobile:bottom-0 mobile:w-[min(360px,_92vw)] mobile:z-40 mobile:shadow-[-10px_0_40px_#26262615]",
               )}
               aria-label="AI 도우미"
+              id="assistant-panel"
             >
+              <AssistantWidthHandle />
               <div
                 className={cn(
-                  "right-tabs border-0 flex py-0 px-4 h-13 gap-3 border-b-1 border-solid border-b-border shrink-0",
+                  "right-tabs border-0 flex py-0 px-4 h-13 gap-3 border-b-1 border-solid border-b-border shrink-0 overflow-x-auto [&_button]:shrink-0",
                   "[&_button]:flex [&_button]:gap-1.5 [&_button]:items-center [&_button]:text-[#a6a6a6] [&_button]:relative [&_button]:text-menu [&_button]:pb-0.5 [&_button]:whitespace-nowrap",
                   "[&_button.active]:text-primary [&_button.active]:font-[550]",
                   "[&_button.active::after]:[content:'']",
@@ -2734,6 +2754,13 @@ function Workspace({
                 }
               />
             </section>
+            <section className="my-4 border-t border-border pt-4">
+              <h3 className="mb-2 text-[13px] font-medium">답변 프롬프트</h3>
+              <p className="mb-3 text-[11px] leading-relaxed text-subtle">공통 지침과 기능별 기본 프롬프트를 직접 수정할 수 있습니다.</p>
+              <button className={secondaryButtonClassName} onClick={() => { setSettings(false); setPromptSettings(true); }}>
+                프롬프트 설정
+              </button>
+            </section>
             <AppearanceControls
               preferences={preferences}
               onChange={setPreferences}
@@ -2801,6 +2828,18 @@ function Workspace({
             </button>
           </div>
         </Modal>
+      )}
+      {promptSettings && (
+        <PromptSettings
+          overrides={promptOverrides}
+          onClose={() => setPromptSettings(false)}
+          onSave={(next) => {
+            localStorage.setItem(PROMPT_STORAGE_KEY, JSON.stringify({ version: 1, overrides: next }));
+            setPromptOverrides(next);
+            setPromptSettings(false);
+            toast("프롬프트를 저장했습니다. 다음 요청부터 적용됩니다.");
+          }}
+        />
       )}
       {shortcuts && (
         <Modal

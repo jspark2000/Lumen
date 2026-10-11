@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 type Payload = {
+  prompt?: { profile: string; common?: string; task?: string };
   mode: string;
   page: number;
   question?: string;
@@ -57,6 +58,12 @@ async function mockAI(page: Page, requests: Payload[]) {
   );
   await page.route("**/api/codex", async (route) => {
     const payload = route.request().postDataJSON() as Payload;
+    const expectedProfile = payload.mode === "figure"
+      ? (payload.selection?.startsWith("Table") ? "table" : payload.selection?.startsWith("사용자가 직접") ? "region" : "figure")
+      : payload.mode === "chat" && payload.selection
+        ? (payload.question?.startsWith("선택한 문장만") ? "selection-translate" : "explain")
+        : payload.mode;
+    expect(payload.prompt?.profile).toBe(expectedProfile);
     requests.push(payload);
     await route.fulfill({
       status: 200,
