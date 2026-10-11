@@ -21,6 +21,28 @@ const input = {
   context: "[p. 1] Some paper text.",
   question: "설명해 줘.",
 };
+
+test("only the full-summary mode accepts a complete source beyond the ordinary context limit", async () => {
+  const previous = process.env.CODEX_BIN;
+  process.env.CODEX_BIN = resolve("tests/fixtures/codex-cli.mjs");
+  const context = "[p. 1]\n" + "Full paper text. ".repeat(11000) + "\n[p. 90]\nFINAL_APPENDIX";
+  try {
+    assert.equal((await POST(request({ ...input, context }))).status, 400);
+    for (const mode of ["summary", "brief-summary"]) {
+      const response = await POST(request({ ...input, mode, pageText: "", context, history: [] }));
+      assert.equal(response.status, 200);
+      const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+      const prompt = JSON.parse(events.find((event) => event.type === "answer").text).prompt as string;
+      const source = JSON.parse(prompt.split("SOURCE_DATA_JSON:\n\n")[1].split("\n\nUSER_QUESTION:")[0]);
+      assert.equal(source.paperContext, context);
+      assert.deepEqual(source.previousConversation, []);
+      assert.ok(prompt.includes(mode === "summary" ? "Summarize the complete extracted paper text" : "exactly three numbered items"));
+    }
+  } finally {
+    if (previous === undefined) delete process.env.CODEX_BIN;
+    else process.env.CODEX_BIN = previous;
+  }
+});
 function request(data: unknown) {
   return new Request("http://127.0.0.1:3000/api/codex", {
     method: "POST",
@@ -28,6 +50,40 @@ function request(data: unknown) {
     body: JSON.stringify(data),
   });
 }
+
+test("PDF-only dynamic tools return local evidence, enforce two rounds and record actual usage without sending the snapshot", async () => {
+  const previous = process.env.CODEX_BIN;
+  process.env.CODEX_BIN = resolve("tests/fixtures/codex-cli.mjs");
+  const retrievalSource = { outline: [], pages: [
+    { number: 1, text: "Initial context." },
+    { number: 2, text: "2 Decoding\nBeam width is 4." },
+    { number: 3, text: "3 Training\nWarmup lasts 4000 steps." },
+    { number: 4, text: "4 Unrelated\nSECRET_DOCUMENT_TEXT must stay local." },
+  ] };
+  try {
+    const response = await POST(request({ ...input, pageText: "", context: "Initial context.", question: "__retrieval__", retrievalSource }));
+    const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+    const result = JSON.parse(events.find((event) => event.type === "answer").text);
+    assert.equal(result.threadParams.dynamicTools.length, 1);
+    assert.equal(result.threadParams.dynamicTools[0].name, "collect_paper_evidence");
+    assert.ok(!result.prompt.includes("SECRET_DOCUMENT_TEXT"));
+    assert.ok(!result.prompt.includes("Warmup lasts 4000"));
+    assert.ok(result.retrievalResults[0].excerpts.some((chunk: { text: string }) => chunk.text.includes("Beam width")));
+    assert.ok(result.retrievalResults[1].excerpts.some((chunk: { text: string }) => chunk.text.includes("4000")));
+    assert.ok(result.retrievalResults[2].error);
+    const metrics = events.find((event) => event.type === "metrics");
+    assert.equal(metrics.retrieval.rounds, 2);
+    assert.equal(metrics.usage.inputTokens, 1234);
+    const wrongThread = await (await POST(request({ ...input, pageText: "", question: "__retrieval_wrong_thread__", retrievalSource }))).text();
+    assert.ok(wrongThread.includes('"type":"error"'));
+    assert.ok(!wrongThread.includes('"type":"done"'));
+    assert.equal((await POST(request({ ...input, mode: "summary", retrievalSource }))).status, 400);
+    assert.equal((await POST(request({ ...input, retrievalSource }))).status, 400);
+  } finally {
+    if (previous === undefined) delete process.env.CODEX_BIN;
+    else process.env.CODEX_BIN = previous;
+  }
+});
 
 test("answer deltas arrive before completion, reconcile items once, and exclude other turns and reasoning", async () => {
   const previous = process.env.CODEX_BIN;
@@ -283,6 +339,46 @@ test("invalid reasoning and model injection are rejected before spawning", async
     { model: "model --dangerously-bypass" },
   ])
     assert.equal((await POST(request({ ...input, ...extra }))).status, 400);
+});
+
+test("the server bounds legacy conversation payloads and logs sizes without source content", async () => {
+  const previous = process.env.CODEX_BIN;
+  const info = console.info;
+  const logs: unknown[][] = [];
+  process.env.CODEX_BIN = resolve("tests/fixtures/codex-cli.mjs");
+  console.info = (...args: unknown[]) => { logs.push(args); };
+  try {
+    const history = Array.from({ length: 12 }, (_, i) => ({
+      role: i % 2 ? "assistant" : "user",
+      text: `PRIVATE_MESSAGE_${i} ` + "a".repeat(12000),
+    }));
+    const response = await POST(request({ ...input, pageText: "", history }));
+    assert.equal(response.status, 200);
+    const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+    const prompt = JSON.parse(events.find((event) => event.type === "answer").text).prompt as string;
+    const source = JSON.parse(prompt.split("SOURCE_DATA_JSON:\n\n")[1].split("\n\nUSER_QUESTION:")[0]);
+    assert.equal(source.currentPage, "");
+    assert.equal(source.paperContext, input.context);
+    assert.ok(source.previousConversation.length <= 10);
+    assert.ok(source.previousConversation.every((message: { text: string }) => message.text.length <= 2000));
+    assert.ok(source.previousConversation.reduce((total: number, message: { text: string }) => total + message.text.length, 0) <= 8000);
+    assert.ok(source.previousConversation.at(-1).text.includes("PRIVATE_MESSAGE_11"));
+    assert.equal(logs.length, 2);
+    assert.equal(logs[1][0], "[Lumen AI result]");
+    assert.equal(logs[0][0], "[Lumen AI input]");
+    const sizes = JSON.parse(String(logs[0][1]));
+    assert.equal(sizes.promptChars, prompt.length);
+    assert.equal(sizes.historyChars, 8000);
+    assert.equal(sizes.pageChars, 0);
+    assert.ok(sizes.estimatedTextTokens > 0);
+    assert.ok(!JSON.stringify(logs).includes("PRIVATE_MESSAGE"));
+    assert.ok(!JSON.stringify(logs).includes(input.context));
+    assert.ok(!JSON.stringify(logs).includes(input.question));
+  } finally {
+    console.info = info;
+    if (previous === undefined) delete process.env.CODEX_BIN;
+    else process.env.CODEX_BIN = previous;
+  }
 });
 
 test("translation prompt uses body-only instructions and validates adjacent-page evidence", async () => {

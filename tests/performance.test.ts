@@ -119,23 +119,20 @@ function paper(texts: string[]): PaperData {
   };
 }
 
-test("context cache keeps all short-paper text and long papers keep active and keyword pages", () => {
+test("context index is reused while each question selects different bounded evidence", () => {
   const short = paper(["First page", "Second page"]);
-  assert.equal(
-    buildContext(short, 1),
-    "[p. 1]\nFirst page\n\n[p. 2]\nSecond page",
-  );
-  assert.equal(buildContext(short, 2, "Second"), buildContext(short, 1));
+  assert.ok(buildContext(short, 1).includes("First page"));
+  assert.ok(buildContext(short, 2, "Second").includes("Second page"));
   const long = paper(
     Array.from({ length: 16 }, (_, i) =>
       (i === 13 ? "keyword keyword " : "unrelated ").repeat(1500),
     ),
   );
   const context = buildContext(long, 8, "keyword KEYWORD");
-  assert.ok(context.length <= 150000);
-  for (const number of [1, 2, 7, 8, 9, 14])
-    assert.ok(context.includes(`[p. ${number}]\n`));
-  assert.ok(!context.includes("[p. 16]\n"));
+  assert.ok(context.length <= 20000);
+  assert.ok(context.includes("[p. 14]"));
+  assert.ok(context.includes("keyword"));
+  assert.ok(context.includes("[p. 8]"));
 });
 
 test("PDF extraction obeys concurrency limits, releases only offscreen pages, and retains every page", async () => {

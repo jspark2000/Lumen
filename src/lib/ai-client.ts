@@ -5,6 +5,7 @@ export async function askCodex(
   payload: AIRequest,
   signal: AbortSignal,
   onAnswer: (answer: string) => void,
+  onStatus?: (message: string) => void,
 ): Promise<string> {
   const response = await fetch("/api/codex", {
     method: "POST",
@@ -46,6 +47,7 @@ export async function askCodex(
     if (completed || !line.trim()) return;
     const event = JSON.parse(line);
     if (event.type === "error") throw new Error(event.message);
+    if (event.type === "status" && typeof event.message === "string") onStatus?.(event.message);
     if (
       (event.type === "delta" || event.type === "answer") &&
       typeof event.text === "string"

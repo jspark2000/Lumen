@@ -65,6 +65,9 @@ import type {
   CodexModel,
 } from "@/lib/types";
 import { buildContext } from "@/lib/pdf-data";
+import { buildFullSummaryContext } from "@/lib/full-summary";
+import { buildInitialRetrievalContext, localRetrievalSource } from "@/lib/paper-retrieval";
+import { boundHistory, buildLocalAIContext } from "@/lib/ai-context";
 import { MAX_PDF_ZOOM, MIN_PDF_ZOOM } from "@/lib/pdf-navigation";
 import {
   buildTranslationSource,
@@ -351,8 +354,12 @@ type SelectionModal = {
   intent: "explain" | "chat" | "translate";
   history: { role: "user" | "assistant"; text: string }[];
 };
-type Busy = { target: "chat" | "translation" | "modal"; page: number };
+type SummaryMode = "summary" | "brief-summary";
+type Busy = { target: "chat" | "translation" | "modal" | SummaryMode; page: number };
+type PaperSummary = { text: string; error?: string };
 type SavedSession = {
+  summary?: PaperSummary;
+  briefSummary?: PaperSummary;
   messages: Message[];
   notes: Note[];
   translations: Record<number, string>;
@@ -383,7 +390,12 @@ function Workspace({
   const [zoom, setZoom] = useState(1);
   const [sidebar, setSidebar] = useState(true);
   const [leftTab, setLeftTab] = useState<"outline" | "figures">("outline");
-  const [tab, setTab] = useState<"chat" | "notes">("chat");
+  const [tab, setTab] = useState<"chat" | "notes" | SummaryMode>("chat");
+  const [summary, setSummary] = useState<PaperSummary>({ text: "" });
+  const [briefSummary, setBriefSummary] = useState<PaperSummary>({ text: "" });
+  const summaryMode: SummaryMode = tab === "brief-summary" ? "brief-summary" : "summary";
+  const displayedSummary = summaryMode === "brief-summary" ? briefSummary : summary;
+  const summaryTitle = summaryMode === "brief-summary" ? "세 줄 요약" : "논문 전체 요약";
   const [rightOpen, setRightOpen] = useState(true);
   const [status, setStatus] = useState<CodexStatus | null>(null);
   const [settings, setSettings] = useState(false);
@@ -394,6 +406,7 @@ function Workspace({
     useState<ReaderPreferences>(DEFAULT_PREFERENCES);
   const [dark, setDark] = useState(false);
   const [busy, setBusy] = useState<Busy | null>(null);
+  const [aiStatus, setAIStatus] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [translations, setTranslations] = useState<Record<number, string>>({});
@@ -477,6 +490,8 @@ function Workspace({
         localStorage.getItem(`lumen-session:${source.id}`) || "null",
       ) as SavedSession | null;
       if (saved) {
+        if (typeof saved.summary?.text === "string") setSummary(saved.summary);
+        if (typeof saved.briefSummary?.text === "string") setBriefSummary(saved.briefSummary);
         setMessages(
           Array.isArray(saved.messages)
             ? saved.messages.filter((message) => message.text)
@@ -536,6 +551,8 @@ function Workspace({
           `lumen-session:${source.id}`,
           JSON.stringify({
             messages: messages.filter((message) => message.text),
+            summary,
+            briefSummary,
             notes,
             translations,
             translationVersions,
@@ -554,6 +571,8 @@ function Workspace({
     };
   }, [
     messages,
+    summary,
+    briefSummary,
     notes,
     translations,
     translationVersions,
@@ -644,21 +663,32 @@ function Workspace({
     number: number,
     overrides: Partial<AIRequest>,
     translation = overrides.mode === "translate",
-  ): AIRequest => ({
-    mode: "chat",
-    title,
-    page: number,
-    pageText: data?.pages[number - 1]?.text || "",
-    context: data
-      ? buildContext(
-          data,
-          number,
-          `${overrides.question || ""} ${overrides.selection || ""}`,
-        )
-      : "",
-    ...getAISettings(model, preferences, translation),
-    ...overrides,
-  });
+  ): AIRequest => {
+    const history = overrides.context === undefined && overrides.history
+      ? boundHistory(overrides.history, { total: 1800, message: 900 })
+      : overrides.history;
+    const retrievalSource = overrides.context === undefined && (!overrides.mode || overrides.mode === "chat") && data
+      ? localRetrievalSource(data) : undefined;
+    return {
+      mode: "chat",
+      title,
+      page: number,
+      // General chat already carries the page in paperContext.
+      pageText: "",
+      context: overrides.context ?? (data
+        ? (retrievalSource ? buildInitialRetrievalContext : buildContext)(
+            data,
+            number,
+            `${overrides.question || ""} ${overrides.selection || ""}`,
+            history,
+          )
+        : ""),
+      ...getAISettings(model, preferences, translation),
+      ...overrides,
+      ...(history ? { history } : {}),
+      ...(retrievalSource ? { retrievalSource } : {}),
+    };
+  };
   const run = async (
     request: AIRequest,
     target: Busy["target"],
@@ -668,6 +698,7 @@ function Workspace({
     const current = new AbortController();
     controller.current = current;
     setBusy({ target, page: request.page });
+    setAIStatus("");
     try {
       return await askCodex(request, current.signal, (answer) => {
         if (
@@ -676,6 +707,8 @@ function Workspace({
           !current.signal.aborted
         )
           onAnswer(answer);
+      }, (message) => {
+        if (alive.current && controller.current === current && !current.signal.aborted) setAIStatus(message);
       });
     } finally {
       if (controller.current === current) {
@@ -686,6 +719,10 @@ function Workspace({
     }
   };
   const cancel = () => {
+    if (busy?.target === "summary")
+      setSummary((previous) => ({ ...previous, error: "요약을 중단했습니다. 다시 요약할 수 있습니다." }));
+    if (busy?.target === "brief-summary")
+      setBriefSummary((previous) => ({ ...previous, error: "요약을 중단했습니다. 다시 요약할 수 있습니다." }));
     if (busy?.target === "translation")
       setTranslationError("번역을 중단했습니다.");
     operation.current++;
@@ -695,14 +732,33 @@ function Workspace({
     lock.current = false;
     setBusy(null);
   };
+  const summarizePaper = async (mode: SummaryMode) => {
+    if (!ensureReady() || !data) return;
+    const setResult = mode === "brief-summary" ? setBriefSummary : setSummary;
+    const currentOperation = ++operation.current;
+    try {
+      const context = buildFullSummaryContext(data);
+      setResult({ text: "", error: "요약이 완료되지 않았습니다. 다시 요약해 주세요." });
+      await run(payload(1, {
+        mode, context, pageText: "", history: [],
+        question: mode === "brief-summary"
+          ? "논문 전문을 읽고 연구 문제와 핵심 기여, 방법론, 주요 결과를 각각 한 문장씩 총 세 줄로 요약해 줘. 1, 2, 3번 항목만 쓰고 페이지 근거를 함께 표시해 줘."
+          : "논문 전체를 읽고 연구 문제, 핵심 기여, 방법론, 실험 결과와 수치, 한계와 결론을 페이지 근거와 함께 요약해 줘.",
+      }), mode, (text) => setResult({ text, error: "요약이 완료되지 않았습니다. 다시 요약해 주세요." }));
+      if (alive.current && currentOperation === operation.current)
+        setResult((previous) => ({ text: previous.text }));
+    } catch (error) {
+      if (alive.current && currentOperation === operation.current)
+        setResult((previous) => ({ ...previous, error: error instanceof Error ? error.message : "요약을 가져오지 못했습니다." }));
+    }
+  };
   const sendChat = async (text = question) => {
     const value = text.trim();
     if (!value || !ensureReady()) return;
     const id = crypto.randomUUID();
-    const history = messages
+    const history = boundHistory(messages
       .filter((message) => !message.error && message.text)
-      .slice(-10)
-      .map(({ role, text }) => ({ role, text: text.slice(0, 16000) }));
+      .map(({ role, text }) => ({ role, text })));
     setMessages((previous) => [
       ...previous,
       { id: crypto.randomUUID(), role: "user", text: value, page },
@@ -833,7 +889,7 @@ function Workspace({
             : "explain";
     if (!ensureReady(mode === "translate")) return;
     const previousAnswer = value.answer;
-    const history = value.history.slice(-10);
+    const history = boundHistory(value.history);
     setModal((previous) =>
       previous?.id === value.id
         ? { ...previous, answer: "", error: "", question: "" }
@@ -845,6 +901,11 @@ function Workspace({
         value.page,
         {
           mode: mode === "translate" ? "chat" : mode,
+          ...buildLocalAIContext(
+            data!, value.page, value.selection,
+            mode === "translate" ? "translate" : value.kind === "figure" ? "figure" : "explain",
+            value.title,
+          ),
           selection: value.selection,
           image: value.image,
           history,
@@ -868,7 +929,7 @@ function Workspace({
           ? {
               ...previous,
               history: [
-                ...history,
+                ...value.history,
                 { role: "user", text: request.question || "" },
                 { role: "assistant", text: answer },
               ],
@@ -1822,14 +1883,14 @@ function Workspace({
             >
               <div
                 className={cn(
-                  "right-tabs border-0 flex py-0 px-[23px] h-13 gap-6 border-b-1 border-solid border-b-border shrink-0",
+                  "right-tabs border-0 flex py-0 px-4 h-13 gap-3 border-b-1 border-solid border-b-border shrink-0",
                   "[&_button]:flex [&_button]:gap-1.5 [&_button]:items-center [&_button]:text-[#a6a6a6] [&_button]:relative [&_button]:text-menu [&_button]:pb-0.5 [&_button]:whitespace-nowrap",
                   "[&_button.active]:text-primary [&_button.active]:font-[550]",
                   "[&_button.active::after]:[content:'']",
                   "[&_button.active::after]:absolute [&_button.active::after]:bottom-[-1px] [&_button.active::after]:h-0.5 [&_button.active::after]:bg-primary [&_button.active::after]:left-0 [&_button.active::after]:right-0",
                   "[&_button_>_span]:text-[8px] [&_button_>_span]:py-[1px] [&_button_>_span]:px-1 [&_button_>_span]:rounded-[3px] [&_button_>_span]:bg-accent",
                   "[&_.assistant-close]:ml-auto [&_.assistant-close]:self-center [&_.assistant-close]:justify-center [&_.assistant-close]:p-0 [&_.assistant-close]:text-subtle",
-                  "compact-screen:gap-[19px] compact-screen:py-0 compact-screen:px-4.5",
+                  "compact-screen:gap-3 compact-screen:py-0 compact-screen:px-3",
                   "dark:[&_button]:text-subtle",
                   "dark:[&_button.active]:text-foreground",
                 )}
@@ -1849,6 +1910,20 @@ function Workspace({
                   노트{notes.length > 0 && <span>{notes.length}</span>}
                 </button>
                 <button
+                  className={cn(tab === "summary" && "active")}
+                  onClick={() => setTab("summary")}
+                >
+                  <FileText size={15} />
+                  전체 요약
+                </button>
+                <button
+                  className={cn(tab === "brief-summary" && "active")}
+                  onClick={() => setTab("brief-summary")}
+                >
+                  <Sparkles size={15} />
+                  세 줄 요약
+                </button>
+                <button
                   className={cn(iconButtonClassName, "assistant-close")}
                   onClick={() => setRightOpen(false)}
                   aria-label="AI 패널 닫기"
@@ -1856,6 +1931,45 @@ function Workspace({
                   <X size={16} />
                 </button>
               </div>
+              {(tab === "summary" || tab === "brief-summary") && (
+                <section aria-label={summaryTitle} className="summary-panel flex flex-1 flex-col min-h-0">
+                  <div className="p-5 border-b border-border shrink-0">
+                    <h2 className="text-sm font-medium mb-2">{summaryTitle}</h2>
+                    <p className="text-menu text-muted-foreground leading-relaxed mb-3">
+                      {summaryMode === "brief-summary"
+                        ? "논문 전문을 읽고 핵심 기여, 방법론, 주요 결과를 세 문장으로 요약합니다."
+                        : "논문에서 추출한 전문을 사용해 연구 문제부터 결과와 한계까지 요약합니다."}
+                    </p>
+                    {busy?.target === summaryMode ? (
+                      <button className="text-menu border border-border rounded-md px-3 py-2" onClick={cancel}>
+                        요약 중단
+                      </button>
+                    ) : (
+                      <button className="text-menu bg-primary text-primary-foreground rounded-md px-3 py-2 disabled:opacity-50"
+                        disabled={!data || !!busy} onClick={() => void summarizePaper(summaryMode)}>
+                        {displayedSummary.text ? "다시 요약하기" : "요약하기"}
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex-1 min-h-0 overflow-auto p-5 [&_.markdown]:text-chat" aria-busy={busy?.target === summaryMode}>
+                    {busy?.target === summaryMode && (
+                      <p role="status" className="flex items-center gap-2 text-menu text-muted-foreground mb-3">
+                        <LoaderCircle size={14} className="animate-reader-spin" />{summaryTitle}을 작성하고 있습니다…
+                      </p>
+                    )}
+                    {displayedSummary.error && busy?.target !== summaryMode && <p role="alert" className="text-menu text-destructive mb-3">{displayedSummary.error}</p>}
+                    {displayedSummary.text && <Markdown>{displayedSummary.text}</Markdown>}
+                    {!displayedSummary.text && !displayedSummary.error && busy?.target !== summaryMode &&
+                      <p className="text-menu text-muted-foreground">요약하기를 누르면 이곳에 요약이 표시됩니다.</p>}
+                    {displayedSummary.text && busy?.target !== summaryMode && (
+                      <div className="flex gap-3 mt-4 text-menu text-muted-foreground">
+                        <button onClick={() => void copy(displayedSummary.text)}>요약 복사</button>
+                        <button onClick={() => addNote(displayedSummary.text, undefined, 1)}>요약 노트로 저장</button>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
               {tab === "chat" && (
                 <>
                   <div
@@ -1999,7 +2113,7 @@ function Workspace({
                                 <span />
                                 <span />
                                 <span />
-                                <small>논문에서 답을 찾고 있어요</small>
+                                <small>{aiStatus || "논문에서 답을 찾고 있어요"}</small>
                               </div>
                             )}
                             {message.errorMessage && (

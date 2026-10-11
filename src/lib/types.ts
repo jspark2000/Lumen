@@ -51,7 +51,7 @@ export type Note = {
   page: number;
   createdAt: number;
 };
-export type RequestMode = "chat" | "explain" | "translate" | "figure";
+export type RequestMode = "chat" | "explain" | "translate" | "figure" | "summary" | "brief-summary";
 export type TranslationBoundaryContext = {
   previousPage?: { page: number; text: string };
   nextPage?: { page: number; text: string };
@@ -65,6 +65,8 @@ export type AIRequest = {
   page: number;
   pageText: string;
   context: string;
+  // Passed only to the localhost server; never embedded in the model prompt.
+  retrievalSource?: { pages: { number: number; text: string }[]; outline: OutlineItem[] };
   translationContext?: TranslationBoundaryContext;
   translationVisuals?: TranslationVisual[];
   selection?: string;

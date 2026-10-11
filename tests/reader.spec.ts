@@ -8,6 +8,7 @@ type Payload = {
   selection?: string;
   pageText: string;
   context: string;
+  retrievalSource?: { pages: { number: number; text: string }[] };
   translationContext?: {
     previousPage?: { page: number; text: string };
     nextPage?: { page: number; text: string };
@@ -67,7 +68,9 @@ async function mockAI(page: Page, requests: Payload[]) {
             payload.mode === "translate" ||
             payload.question?.startsWith("선택한 문장만")
               ? translated
-              : explanation,
+              : payload.mode === "brief-summary"
+                ? "1. 핵심 기여입니다. [p. 1]\n2. 핵심 방법론입니다. [p. 3]\n3. 주요 실험 결과입니다. [p. 8]"
+                : explanation,
         }) +
         "\n" +
         JSON.stringify({ type: "done" }) +
@@ -155,6 +158,8 @@ test("chat displays successive chunks before done and only enables answer action
     .getByRole("textbox", { name: "논문에 질문", exact: true })
     .fill("실시간으로 설명해 줘");
   await page.getByRole("button", { name: "질문 보내기", exact: true }).click();
+  await streamEvent(page, { type: "status", message: "관련 근거를 추가로 확인하고 있습니다 (1/2)." });
+  await expect(page.locator(".thinking")).toContainText("추가로 확인");
   await streamEvent(page, { type: "delta", text: "실시간 첫 문장입니다." });
   const answer = page.locator(".message.assistant").last();
   await expect(answer).toContainText("실시간 첫 문장입니다.");
@@ -1072,7 +1077,9 @@ test("dragging real PDF text opens an action popover before a non-blocking expla
   expect(requests[0].mode).toBe("explain");
   expect(requests[0].page).toBe(1);
   expect(requests[0].selection).toContain("dominant sequence transduction");
-  expect(requests[0].context).toContain("[p. 15]");
+  expect(requests[0].context).not.toContain("[p. 15]");
+  expect(requests[0].pageText).toContain("dominant sequence transduction");
+  expect(requests[0].pageText.length).toBeLessThanOrEqual(6000);
   await expect(page.locator(".modal-backdrop")).toHaveCount(0);
   await page.getByRole("button", { name: "확대", exact: true }).click();
   await expect(
@@ -1120,7 +1127,9 @@ test("minimal reader chrome has single-line suggestions that still send their or
     await expect(page.locator(".message.assistant .markdown")).toBeVisible();
     expect(requests.at(-1)?.mode).toBe("chat");
     expect(requests.at(-1)?.question).toContain(choice.prompt);
-    expect(requests.at(-1)?.context).toContain("[p. 15]");
+    expect(requests.at(-1)?.context).toContain("[p. 1]");
+    expect(requests.at(-1)?.context.length).toBeLessThanOrEqual(20000);
+    expect(requests.at(-1)?.pageText).toBe("");
   }
 });
 
@@ -1500,6 +1509,7 @@ test("selection question waits for input and selected text translation stays sco
   await page.getByRole("button", { name: "선택한 내용 질문 보내기" }).click();
   await expect(page.locator(".explanation-answer")).toBeVisible();
   expect(requests[0].mode).toBe("chat");
+  expect(requests[0].context).not.toContain("[p. 15]");
   await page.getByRole("button", { name: "모달 닫기" }).click();
   await selectPassage(page);
   await page
@@ -1512,6 +1522,8 @@ test("selection question waits for input and selected text translation stays sco
   expect(requests[1].mode).toBe("chat");
   expect(requests[1].question).toContain("선택한 문장만");
   expect(requests[1].image).toBeUndefined();
+  expect(requests[1].context).toBe("");
+  expect(requests[1].pageText.length).toBeLessThanOrEqual(2000);
   await expect(page.locator("[data-translation-page]")).toHaveCount(0);
 });
 
@@ -2733,6 +2745,8 @@ test("recognized figures and tables open visual explanations with their correct 
   expect(requests[0].mode).toBe("figure");
   expect(requests[0].selection).toContain("Transformer");
   expect(requests[0].image).toMatch(/^data:image\/jpeg;base64,/);
+  expect(requests[0].pageText.length).toBeLessThanOrEqual(5000);
+  expect(requests[0].context.length).toBeLessThanOrEqual(4000);
   await page.getByRole("button", { name: "모달 닫기" }).click();
   await page
     .locator(".figure-index-card")
@@ -2800,6 +2814,116 @@ test("area selection crops the rendered PDF image and opens an explanation", asy
       return ink;
     });
   expect(inkPixels).toBeGreaterThan(100);
+});
+
+test("full summary is explicit, uses all pages, persists separately and leaves chat retrieval bounded", async ({ page }, testInfo) => {
+  const requests: Payload[] = [];
+  await mockAI(page, requests);
+  await ready(page);
+  await page.getByRole("button", { name: "전체 요약", exact: true }).click();
+  expect(requests).toHaveLength(0);
+  await page.getByRole("button", { name: "요약하기", exact: true }).click();
+  await expect(page.locator(".summary-panel .markdown")).toContainText("Transformer");
+  await expect(page.locator(".summary-panel .katex")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("full-summary.png") });
+  expect(requests).toHaveLength(1);
+  expect(requests[0].mode).toBe("summary");
+  expect(requests[0].retrievalSource).toBeUndefined();
+  expect(requests[0].pageText).toBe("");
+  expect(requests[0].history).toEqual([]);
+  for (let number = 1; number <= 15; number++) expect(requests[0].context).toContain(`[p. ${number}]`);
+  expect(requests[0].context.length).toBeGreaterThan(20000);
+  await expect.poll(() => page.evaluate(() => Object.entries(localStorage)
+    .some(([key, value]) => key.startsWith("lumen-session:") && JSON.parse(value).summary?.text?.includes("Transformer")))).toBe(true);
+  await page.reload();
+  await page.getByRole("button", { name: "전체 요약", exact: true }).click();
+  await expect(page.locator(".summary-panel .markdown")).toContainText("Transformer");
+  expect(requests).toHaveLength(1);
+  await page.getByRole("button", { name: "채팅", exact: true }).click();
+  await page.getByRole("textbox", { name: "논문에 질문", exact: true }).fill("논문 전체를 요약해줘");
+  await page.getByRole("button", { name: "질문 보내기", exact: true }).click();
+  await expect(page.locator(".message.assistant .markdown")).toBeVisible();
+  expect(requests[1].mode).toBe("chat");
+  expect(requests[1].context.length).toBeLessThanOrEqual(20000);
+  expect(requests[1].history).toEqual([]);
+});
+
+test("three-line summary uses full text and persists independently from full summary", async ({ page }, testInfo) => {
+  const requests: Payload[] = [];
+  await mockAI(page, requests);
+  await ready(page);
+  await page.getByRole("button", { name: "전체 요약", exact: true }).click();
+  await page.getByRole("button", { name: "요약하기", exact: true }).click();
+  await expect(page.locator(".summary-panel .markdown")).toContainText("Transformer");
+  await page.getByRole("button", { name: "세 줄 요약", exact: true }).click();
+  await expect(page.locator(".summary-panel .markdown")).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+  await page.getByRole("button", { name: "요약하기", exact: true }).click();
+  await expect(page.locator(".summary-panel .markdown li")).toHaveCount(3);
+  expect(requests[1].mode).toBe("brief-summary");
+  expect(requests[1].retrievalSource).toBeUndefined();
+  expect(requests[1].context).toBe(requests[0].context);
+  expect(requests[1].context).toContain("[p. 15]");
+  expect(requests[1].history).toEqual([]);
+  expect(requests[1].pageText).toBe("");
+  await page.screenshot({ path: testInfo.outputPath("three-line-summary.png") });
+  await expect.poll(() => page.evaluate(() => Object.entries(localStorage)
+    .some(([key, value]) => key.startsWith("lumen-session:") && JSON.parse(value).briefSummary?.text?.includes("핵심 기여입니다")))).toBe(true);
+  await page.reload();
+  await page.getByRole("button", { name: "세 줄 요약", exact: true }).click();
+  await expect(page.locator(".summary-panel .markdown li")).toHaveCount(3);
+  await page.getByRole("button", { name: "전체 요약", exact: true }).click();
+  await expect(page.locator(".summary-panel .markdown")).toContainText("Transformer");
+  expect(requests).toHaveLength(2);
+});
+
+for (const label of ["전체 요약", "세 줄 요약"]) {
+  test(`${label} streams, cancels, reports errors and can be retried`, async ({ page }) => {
+    await controlledAI(page);
+    await ready(page);
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await page.getByRole("button", { name: "요약하기", exact: true }).click();
+    await streamEvent(page, { type: "delta", text: "아직 작성 중인 요약" });
+    await expect(page.locator(".summary-panel .markdown")).toContainText("아직 작성 중");
+    await expect(page.getByRole("button", { name: "요약 복사", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "요약 중단", exact: true }).click();
+    await expect(page.locator(".summary-panel [role=alert]")).toContainText("중단했습니다");
+    expect(await page.evaluate(() => (window as unknown as StreamWindow).lumenTestStreams[0].aborted)).toBe(true);
+    await page.getByRole("button", { name: "다시 요약하기", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as StreamWindow).lumenTestStreams.length)).toBe(2);
+    await streamEvent(page, { type: "error", message: "모델 입력 한도를 초과했습니다." });
+    await expect(page.locator(".summary-panel [role=alert]")).toContainText("모델 입력 한도");
+    await page.getByRole("button", { name: "요약하기", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as StreamWindow).lumenTestStreams.length)).toBe(3);
+    await streamEvent(page, { type: "answer", text: "완성된 논문 전체 요약" });
+    await streamEvent(page, { type: "done" });
+    await expect(page.locator(".summary-panel .markdown")).toContainText("완성된 논문 전체 요약");
+    await expect(page.locator(".summary-panel [role=alert]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "요약 복사", exact: true })).toBeVisible();
+  });
+}
+
+test("general chat retrieves remote evidence for Korean questions and keeps short follow-ups on topic", async ({ page }) => {
+  const requests: Payload[] = [];
+  await mockAI(page, requests);
+  await ready(page);
+  await page.getByRole("textbox", { name: "논문에 질문", exact: true })
+    .fill("학습률 스케줄과 warmup은 어떻게 설정돼?");
+  await page.getByRole("button", { name: "질문 보내기", exact: true }).click();
+  await expect(page.locator(".message.assistant .markdown")).toBeVisible();
+  expect(requests[0].page).toBe(1);
+  expect(requests[0].retrievalSource?.pages).toHaveLength(15);
+  expect(requests[0].pageText).toBe("");
+  expect(requests[0].context).toContain("[p. 7]");
+  expect(requests[0].context).toContain("4000");
+  expect(requests[0].context).not.toContain("[p. 15]");
+  expect(requests[0].context.length).toBeLessThanOrEqual(20000);
+  await page.getByRole("textbox", { name: "논문에 질문", exact: true }).fill("그럼 왜 그렇게 해?");
+  await page.getByRole("button", { name: "질문 보내기", exact: true }).click();
+  await expect(page.locator(".message.assistant .markdown")).toHaveCount(2);
+  expect(requests[1].context).toContain("[p. 7]");
+  expect(requests[1].context).toContain("4000");
+  expect(requests[1].history?.[0].text).toContain("학습률");
 });
 
 test("chat keeps conversation context and answers can become persistent notes", async ({

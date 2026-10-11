@@ -2,7 +2,7 @@ import type { PDFDocumentProxy, PDFPageProxy, OPS } from "pdfjs-dist";
 import type { PdfAnalysis } from "./pdf-analysis-protocol";
 import type { PageAnalysis } from "./pdf-analysis";
 import { readDrawingGeometry } from "./pdf-drawing-geometry";
-import type { OutlineItem, PageData, PaperData } from "./types";
+import type { OutlineItem, PaperData } from "./types";
 
 async function analyzeProxyPage(
   page: PDFPageProxy,
@@ -135,62 +135,4 @@ export async function extractPaper(
   }
 }
 
-const contextCache = new WeakMap<PaperData, string>();
-
-export function buildContext(
-  data: PaperData,
-  page: number,
-  query = "",
-): string {
-  const cached = contextCache.get(data);
-  if (cached !== undefined) return cached;
-  const fullLength = data.pages.reduce(
-    (length, item) =>
-      length + item.text.length + `[p. ${item.number}]\n`.length + 2,
-    -2,
-  );
-  if (fullLength <= 150000) {
-    const all = data.pages
-      .map((item) => `[p. ${item.number}]\n${item.text}`)
-      .join("\n\n");
-    contextCache.set(data, all);
-    return all;
-  }
-  // Never concatenate an entire long paper just to find it exceeds the limit.
-  // Normalize each page once, and count matches without temporary split arrays.
-  const terms = new Map<string, number>();
-  for (const term of query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])
-    terms.set(term, (terms.get(term) || 0) + 1);
-  const ranked = data.pages
-    .map((item) => {
-      let matches = 0;
-      const normalized = terms.size ? item.text.toLowerCase() : "";
-      for (const [term, weight] of terms) {
-        let index = normalized.indexOf(term);
-        while (index !== -1) {
-          matches += weight;
-          index = normalized.indexOf(term, index + term.length);
-        }
-      }
-      return {
-        item,
-        score:
-          (item.number === page ? 100000 : 0) +
-          (Math.abs(item.number - page) <= 1 ? 10000 : 0) +
-          (item.number <= 2 ? 5000 : 0) +
-          matches,
-      };
-    })
-    .sort((a, b) => b.score - a.score);
-  const selected: PageData[] = [];
-  let length = 0;
-  for (const { item } of ranked) {
-    if (length + item.text.length + 50 > 150000) continue;
-    selected.push(item);
-    length += item.text.length + 50;
-  }
-  return selected
-    .sort((a, b) => a.number - b.number)
-    .map((item) => `[p. ${item.number}]\n${item.text}`)
-    .join("\n\n");
-}
+export { buildContext } from "./paper-context";

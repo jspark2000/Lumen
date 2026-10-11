@@ -7,13 +7,27 @@ const send = (message) => process.stdout.write(JSON.stringify(message) + "\n");
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let initialized = false;
 let threadParams;
+let retrievalMetadata;
+const retrievalResults = [];
 const threadId = "test-thread";
 const turnId = "test-turn";
 const notify = (method, params) =>
   send({ method, params: { threadId, turnId, ...params } });
 for await (const line of createInterface({ input: process.stdin })) {
   const message = JSON.parse(line);
-  if (message.method === "initialize") {
+  if (typeof message.id === "string" && message.id.startsWith("retrieval-") && message.result) {
+    retrievalResults.push(JSON.parse(message.result.contentItems[0].text));
+    if (retrievalResults.length < 3) {
+      send({ id: `retrieval-${retrievalResults.length + 1}`, method: "item/tool/call", params: {
+        threadId, turnId, callId: `call-${retrievalResults.length + 1}`, namespace: null, tool: "collect_paper_evidence",
+        arguments: { actions: [{ kind: "search", query: retrievalResults.length === 1 ? "warmup" : "SECRET" }] },
+      } });
+    } else {
+      notify("thread/tokenUsage/updated", { tokenUsage: { total: { inputTokens: 1234, outputTokens: 100, cachedInputTokens: 400 } } });
+      notify("item/completed", { item: { id: "answer", type: "agentMessage", text: JSON.stringify({ ...retrievalMetadata, retrievalResults }) } });
+      notify("turn/completed", { turn: { id: turnId, status: "completed" } });
+    }
+  } else if (message.method === "initialize") {
     send({ id: message.id, result: { userAgent: "test-codex" } });
   } else if (message.method === "initialized") {
     initialized = true;
@@ -41,6 +55,15 @@ for await (const line of createInterface({ input: process.stdin })) {
     };
     notify("turn/started", { turn: { id: turnId, status: "inProgress" } });
     send({ id: message.id, result: { turn: { id: turnId } } });
+    if (prompt.includes("__retrieval")) {
+      retrievalMetadata = metadata;
+      send({ id: "retrieval-1", method: "item/tool/call", params: {
+        threadId: prompt.includes("__retrieval_wrong_thread__") ? "another-thread" : threadId,
+        turnId, callId: "call-1", namespace: null, tool: "collect_paper_evidence",
+        arguments: { actions: [{ kind: "search", query: "beam" }] },
+      } });
+      continue;
+    }
     notify("item/reasoning/summaryTextDelta", {
       delta: "Never display reasoning.",
     });
