@@ -12,8 +12,12 @@ const subscribe = () => () => {};
 const isMacDesktop = () => window.lumenDesktop?.platform === "darwin";
 const serverSnapshot = () => false;
 
+export function useMacDesktop() {
+  return useSyncExternalStore(subscribe, isMacDesktop, serverSnapshot);
+}
+
 export default function DesktopChrome({ children }: { children: ReactNode }) {
-  const desktop = useSyncExternalStore(subscribe, isMacDesktop, serverSnapshot);
+  const desktop = useMacDesktop();
   return (
     <div className="flex h-full min-h-0 flex-col">
       {desktop && (

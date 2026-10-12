@@ -10,6 +10,15 @@ export type Figure = {
   rect?: Rect;
   captionRect?: Rect;
 };
+export type Equation = {
+  id: string;
+  kind: "equation";
+  label: string;
+  number?: string;
+  text: string;
+  page: number;
+  rect: Rect;
+};
 export type OutlineItem = { title: string; page: number; level: number };
 export type PageLayout = {
   content: Rect;
@@ -23,6 +32,7 @@ export type PageData = {
   width: number;
   height: number;
   figures: Figure[];
+  equations?: Equation[];
   layout?: PageLayout;
 };
 export type PaperData = {

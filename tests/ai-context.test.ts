@@ -42,6 +42,16 @@ test("selected translation retains end-of-page context without a full page or ab
   assert.equal(source.context, "");
 });
 
+test("equation context matches cleaned glyphs without losing the surrounding source text", () => {
+  const equation = "E(S) =\nhi\n\u0000\nsi\u0001 + E_k(S)";
+  const source = buildLocalAIContext(paper([
+    "Distant text.\n".repeat(1000) + "Nearby symbol definition.\n" + equation + "\nNearby interpretation.",
+  ]), 1, "E(S) =\nhi\n\nsi + E_k(S)", "explain");
+  assert.ok(source.pageText.includes(equation));
+  assert.ok(source.pageText.includes("Nearby symbol definition."));
+  assert.ok(source.pageText.includes("Nearby interpretation."));
+});
+
 test("visual questions include exact label references, bounded and attributed to their pages", () => {
   const data = paper([
     "Figure 1: The architecture.\nLocal discussion.",

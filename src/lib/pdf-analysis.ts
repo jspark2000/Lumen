@@ -4,6 +4,7 @@ import type { PageTextBox } from "./page-layout";
 import { extractTranslationBodies } from "./translation-source";
 import { detectVisualBounds, drawingBoxes } from "./visual-bounds";
 import { matchVisualCaption } from "./pdf-captions";
+import { detectPageEquations } from "./pdf-equations";
 import type { Figure, OutlineItem, PageData } from "./types";
 import type { PdfAnalysis } from "./pdf-analysis-protocol";
 
@@ -195,6 +196,13 @@ function analyzePage(input: PageSnapshot): AnalyzedPage {
         height: height / viewport.height,
       };
     });
+  const pageLines = lines.map((line) => ({
+    text: line.text, x: line.x / viewport.width,
+    y: (line.y - line.height) / viewport.height,
+    width: line.width / viewport.width, height: line.height / viewport.height,
+  }));
+  const layout = inferPageLayout(boxes, number,
+    figures.flatMap((figure) => (figure.rect ? [figure.rect] : [])));
   return {
     boxes,
     viewport,
@@ -207,21 +215,13 @@ function analyzePage(input: PageSnapshot): AnalyzedPage {
       width: viewport.width,
       height: viewport.height,
       figures,
-      layout: inferPageLayout(
-        boxes,
-        number,
-        figures.flatMap((figure) => (figure.rect ? [figure.rect] : [])),
-      ),
+      equations: detectPageEquations(number, viewport, pageLines, layout,
+        figures.flatMap(f=>f.captionRect ? [f.captionRect] : [])),
+      layout,
     },
     headings,
     title: titleLines.map((line) => line.text).join(" "),
-    lines: lines.map((line) => ({
-      text: line.text,
-      x: line.x / viewport.width,
-      y: (line.y - line.height) / viewport.height,
-      width: line.width / viewport.width,
-      height: line.height / viewport.height,
-    })),
+    lines: pageLines,
   };
 }
 
@@ -327,6 +327,8 @@ export class PdfAnalysisSession {
       number,
       page.data.figures.flatMap((figure) => (figure.rect ? [figure.rect] : [])),
     );
+    page.data.equations = detectPageEquations(number, viewport, page.lines, page.data.layout,
+      page.data.figures.flatMap(f=>[...(f.rect ? [f.rect] : []),...(f.captionRect ? [f.captionRect] : [])]));
     page.boxes = [];
   }
 

@@ -168,6 +168,32 @@ export function detectVisualBounds(
         Math.abs(other.left - b.left) < 25,
     ),
   );
+  // Paragraph endings can be too short to qualify on their own. Follow the
+  // established paragraph's alignment, font height and line spacing so these
+  // lines cannot expand a nearby figure crop. Drawing text stays eligible for
+  // axis titles/legends, and a larger gap stops propagation into panel labels.
+  for (const b of [...text].sort((a, b) => a.top - b.top)) {
+    if (
+      prose.includes(b) ||
+      inCaption(b) ||
+      graphics.some((g) => overlapX(g, b) > 0 && overlapY(g, b) > 0)
+    )
+      continue;
+    const height = b.bottom - b.top;
+    if (
+      prose.some((p) => {
+        const previousHeight = p.bottom - p.top;
+        return (
+          b.top >= p.bottom - 1 &&
+          b.top > p.top &&
+          b.top - p.top <= previousHeight * 1.65 &&
+          Math.abs(b.left - p.left) < 6 &&
+          Math.abs(height - previousHeight) <= previousHeight * 0.15
+        );
+      })
+    )
+      prose.push(b);
+  }
   for (const [index, figure] of [...figures.entries()].sort(
     (a, b) => Number(b[1].kind === "table") - Number(a[1].kind === "table"),
   )) {

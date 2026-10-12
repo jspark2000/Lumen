@@ -715,7 +715,7 @@ test("each prompt profile reaches Codex with isolated defaults or overrides whil
   process.env.CODEX_BIN = resolve("tests/fixtures/codex-cli.mjs");
   try {
     for (const profile of PROMPT_PROFILES) {
-      const mode = profile === "selection-translate" ? "chat" : ["table", "region"].includes(profile) ? "figure" : profile;
+      const mode = profile === "selection-translate" ? "chat" : ["table", "equation", "region"].includes(profile) ? "figure" : profile;
       for (const custom of [false, true]) {
         const response = await POST(request({ ...input, mode, selection: "Selected source", prompt: {
           profile, ...(custom ? { common: "CUSTOM_COMMON", task: "CUSTOM_" + profile } : {}),

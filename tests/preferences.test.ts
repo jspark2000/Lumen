@@ -7,6 +7,15 @@ import {
   readPreferences,
 } from "../src/lib/preferences";
 
+test("PDF hardware acceleration defaults off and restores only explicit booleans", () => {
+  assert.equal(DEFAULT_PREFERENCES.pdfHardwareAcceleration, false);
+  assert.equal(readPreferences({ accent: "#4775b4" }).pdfHardwareAcceleration, false);
+  for (const value of [true, false])
+    assert.equal(readPreferences({ pdfHardwareAcceleration: value }).pdfHardwareAcceleration, value);
+  for (const value of ["true", "false", 1, 0, null, [], {}])
+    assert.equal(readPreferences({ pdfHardwareAcceleration: value }).pdfHardwareAcceleration, false);
+});
+
 test("old reader preferences preserve translation inheritance and unrelated settings", () => {
   const restored = readPreferences({
     accent: "#4775b4",

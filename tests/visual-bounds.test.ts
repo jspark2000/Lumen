@@ -146,6 +146,46 @@ test("separated figure panels are joined and intervening body paragraphs stop ve
   assert.ok(rect.y * 800 > 320);
 });
 
+test("Caliby Figure 3 excludes a short paragraph ending immediately above its image", () => {
+  const rect = detectVisualBounds(
+    viewport,
+    new Float64Array(),
+    [caption("Figure 3", 108, 340, 396)],
+    [
+      line("Structural signal improves the predicted confidence of designed sequences.", 108, 72, 396),
+      line("The larger model also reduces recovery of the original native sequence.", 108, 83, 396),
+      line("Ensemble conditioning can average out non-structural signal learned", 108, 94, 396),
+      line("by larger models (Figure 3a).", 108, 105, 116),
+    ],
+    [drawing(108, 127, 504, 332)],
+  ).get("Figure 3")!;
+  assert.ok(rect);
+  assert.ok(rect.y * 800 > 115, "the entire paragraph must stay outside the crop");
+  assert.ok(rect.y * 800 <= 127 && (rect.y + rect.height) * 800 >= 332);
+});
+
+test("short paragraph continuations stop growth without removing nearby plot labels", () => {
+  const rect = detectVisualBounds(
+    viewport,
+    new Float64Array(),
+    [caption("Figure 3", 108, 340, 396)],
+    [
+      line("Structural signal improves the predicted confidence of designed sequences.", 108, 72, 396),
+      line("The larger model also reduces recovery of the original native sequence.", 108, 83, 396),
+      line("with ensemble conditioning", 108, 94, 130),
+      line("and averaging.", 108, 105, 65),
+      line("a", 108, 125, 7),
+      line("Mean sequence recovery (%)", 116, 141, 135),
+      line("Average ensemble RMSD", 168, 305, 125),
+    ],
+    [drawing(134, 136, 504, 300)],
+  ).get("Figure 3")!;
+  assert.ok(rect);
+  assert.ok(rect.y * 800 > 115, "short trailing lines must not pull the crop upward");
+  assert.ok(rect.x * 600 <= 108 && rect.y * 800 <= 125, "panel labels must remain visible");
+  assert.ok((rect.y + rect.height) * 800 >= 315, "axis titles must remain visible");
+});
+
 test("side captions ignore tall column-gutter paths and retain all diagram panels", () => {
   const fig = caption("Figure 2", 420, 60, 150);
   fig.captionRect!.height = 390 / 800;

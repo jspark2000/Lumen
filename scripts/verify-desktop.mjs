@@ -48,6 +48,13 @@ async function launch() {
   await page.waitForURL(origin + "/");
   await page.addInitScript(() => {
     window.lumenAnalysisWorkers = [];
+    window.lumenCanvasReadHints = [];
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      if (type === "2d" && typeof options?.willReadFrequently === "boolean")
+        window.lumenCanvasReadHints.push(options.willReadFrequently);
+      return getContext.call(this, type, options);
+    };
     const NativeWorker = window.Worker;
     window.Worker = class extends NativeWorker {
       constructor(url, options) {
@@ -137,6 +144,42 @@ try {
   assert.ok(analysis.tasks.includes("visuals"));
   assert.equal(analysis.tasks.at(-1), "finish");
   assert.equal(analysis.terminated, true);
+  const settingsButton = page.getByRole("button", { name: "설정", exact: true });
+  const hardwareSwitch = page.getByRole("switch", { name: "PDF 하드웨어 가속", exact: true });
+  const pageInput = page.getByRole("textbox", { name: "페이지 번호", exact: true });
+  await pageInput.fill("4");
+  await pageInput.press("Enter");
+  await expect(page.locator('[data-page="4"] .textLayer')).toBeVisible();
+  await expect(page.locator('[data-page="4"] .textLayer')).toBeInViewport();
+  await page.getByRole("button", { name: "확대", exact: true }).click();
+  await expect(page.getByRole("button", { name: "110%", exact: true })).toBeVisible();
+  await settingsButton.click();
+  await expect(hardwareSwitch).toHaveAttribute("aria-checked", "false");
+  await expect(hardwareSwitch).toHaveText("OFF");
+  for (const enabled of [true, false, true]) {
+    await page.evaluate(() => { window.lumenCanvasReadHints = []; });
+    await hardwareSwitch.click();
+    await expect(hardwareSwitch).toHaveAttribute("aria-checked", String(enabled));
+    await page.getByRole("button", { name: "설정 저장", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.lumenCanvasReadHints.length)).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => !document.querySelector('[aria-label="1페이지 번역"]').disabled)).toBe(true);
+    const hints = await page.evaluate(() => window.lumenCanvasReadHints);
+    assert.equal(hints.includes(false), enabled, "PDF.js intermediate canvases must follow the acceleration setting");
+    await expect(pageInput).toHaveValue("4");
+    await expect(page.locator('[data-page="4"] .textLayer')).toBeVisible();
+    await expect(page.locator('[data-page="4"] .textLayer')).toBeInViewport();
+    await expect(page.getByRole("button", { name: "110%", exact: true })).toBeVisible();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("lumen-preferences")).pdfHardwareAcceleration), enabled);
+    await settingsButton.click();
+  }
+  await page.screenshot({ path: join(projectRoot, "test-results/desktop-hardware-acceleration.png") });
+  await page.getByRole("button", { name: "설정 저장", exact: true }).click();
+  await expect(page.locator('[data-page="4"] .textLayer')).toBeVisible();
+  await page.getByRole("button", { name: "110%", exact: true }).click();
+  await pageInput.fill("1");
+  await pageInput.press("Enter");
+  await expect(page.locator('[data-page="1"] .textLayer')).toBeVisible();
+  console.log("Verified PDF acceleration defaults OFF, applies ON/OFF immediately, preserves page/zoom, and persists.");
   assert.deepEqual(await page.evaluate(() => [typeof require, typeof process]), ["undefined", "undefined"]);
   assert.deepEqual(await page.evaluate(() => Object.keys(window.lumenNativePdf).sort()), ["capture", "close", "engine", "open", "version"]);
   const status = await (await fetch(`${origin}/api/codex/status`)).json();
@@ -190,6 +233,31 @@ try {
   assert.equal((await nativeChild()).pid, firstNative.pid, "Reuse one native PDF process for successive captures");
   await page.getByRole("button", { name: "모달 닫기" }).click();
 
+  const leftTabs = page.locator(".left-tabs");
+  await expect(leftTabs.getByRole("button")).toHaveCount(3);
+  await leftTabs.getByRole("button", { name: /^수식/ }).click();
+  await expect(page.locator(".equation-index-card")).toHaveCount(5);
+  const equationCard = page.locator('[data-equation="4-equation-1"]');
+  await equationCard.getByRole("button").first().click();
+  await expect(page.getByRole("textbox", { name: "페이지 번호", exact: true })).toHaveValue("4");
+  await equationCard.getByRole("button", { name: "수식 (1) 설명 보기", exact: true }).click();
+  const equationDialog = page.getByRole("dialog", { name: "수식 (1) 설명", exact: true });
+  await expect(equationDialog).toHaveClass(/floating-dialog/);
+  await expect(equationDialog.locator(".explanation-answer")).toContainText("네이티브 이미지 검증 완료");
+  const equationPayload = captures.at(-1);
+  assert.equal(equationPayload.prompt.profile, "equation");
+  assert.equal(equationPayload.page, 4);
+  assert.ok(equationPayload.pageText.includes("dot-product"));
+  const equationBytes = Buffer.from(equationPayload.image.split(",")[1], "base64");
+  const equationImage = await sharp(equationBytes).metadata();
+  assert.ok(Math.abs(equationImage.width - 588) <= 2 && Math.abs(equationImage.height - 70) <= 2,
+    `Native equation crop must isolate the formula: ${equationImage.width}x${equationImage.height}`);
+  assert.equal((await nativeChild()).pid, firstNative.pid);
+  await writeFile(join(projectRoot, "test-results/desktop-equation.jpg"), equationBytes);
+  await page.screenshot({ path: join(projectRoot, "test-results/desktop-equation.png") });
+  await equationDialog.getByRole("button", { name: "모달 닫기", exact: true }).click();
+  console.log(`Verified separate equation tab, floating explanation, and native ${equationImage.width}x${equationImage.height} formula crop.`);
+
   const widthHandle = page.getByRole("separator", { name: "오른쪽 사이드바 너비 조절" });
   const assistantPanel = page.getByRole("complementary", { name: "AI 도우미" });
   if (!(await assistantPanel.isVisible()))
@@ -211,7 +279,8 @@ try {
 
   // Optional locally supplied PDFs: keep licensed papers out of the repository
   // and use the same mocked AI route, so verification never uploads their data.
-  // JSON: [{ path, name, figures: [{ label, width, height }] }], dimensions at 2x.
+  // JSON: [{ path, name, figures: [{ label, width, height }],
+  //          equations?: [{ id, label, page, width, height }] }], dimensions at 2x.
   if (process.env.LUMEN_VISUAL_FIXTURES) {
     const fixtures = JSON.parse(await readFile(process.env.LUMEN_VISUAL_FIXTURES, "utf8"));
     const output = join(projectRoot, "test-results/desktop-visuals");
@@ -236,6 +305,25 @@ try {
         await writeFile(join(output, `${index}-${expected.label.replaceAll(/[^a-z0-9-]/gi, "-")}.jpg`), bytes);
         console.log(`Verified native crop: ${fixture.name} ${expected.label} ${actual.width}x${actual.height}`);
         await page.getByRole("button", { name: "모달 닫기" }).click();
+      }
+      if (fixture.equations?.length) {
+        await leftTabs.getByRole("button", { name: /^수식/ }).click();
+        for (const expected of fixture.equations) {
+          const count = captures.length;
+          const card = page.locator(`[data-equation="${expected.id}"]`);
+          await card.getByRole("button", { name: `${expected.label} 설명 보기`, exact: true }).click();
+          await expect(page.locator(".explanation-answer")).toContainText("네이티브 이미지 검증 완료");
+          assert.equal(captures.length, count + 1);
+          assert.equal(captures.at(-1).prompt.profile, "equation");
+          assert.equal(captures.at(-1).page, expected.page);
+          const bytes = Buffer.from(captures.at(-1).image.split(",")[1], "base64");
+          const actual = await sharp(bytes).metadata();
+          assert.ok(Math.abs(actual.width - expected.width) <= 2 && Math.abs(actual.height - expected.height) <= 2,
+            `${fixture.name} ${expected.label}: ${actual.width}x${actual.height}, expected ${expected.width}x${expected.height}`);
+          await writeFile(join(output, `${index}-${expected.id}.jpg`), bytes);
+          console.log(`Verified native equation crop: ${fixture.name} ${expected.label} ${actual.width}x${actual.height}`);
+          await page.getByRole("button", { name: "모달 닫기" }).click();
+        }
       }
     }
   }
@@ -292,6 +380,11 @@ try {
   await page.getByRole("button", { name: "라이트 모드", exact: true }).click();
   await expectTheme(page, "light");
   assert.equal(await page.evaluate(() => localStorage.getItem("lumen-desktop-verification")), "persisted");
+  await page.getByRole("button", { name: "설정", exact: true }).click();
+  await expect(page.getByRole("switch", { name: "PDF 하드웨어 가속", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => page.evaluate(() => window.lumenCanvasReadHints.includes(false))).toBe(true);
+  await page.getByRole("button", { name: "설정 저장", exact: true }).click();
+  console.log("Verified PDF acceleration remains ON after app restart and affects actual rendering.");
   await page.getByRole("button", { name: "내 라이브러리", exact: true }).click();
   await expect(page.locator(".library-paper").filter({ hasText: "desktop-smoke" })).toBeVisible();
   assert.equal((await fetch(`${origin}/api/zotero/collections?library=invalid`)).status, 400);

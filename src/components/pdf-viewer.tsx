@@ -40,6 +40,7 @@ import {
 } from "@/lib/performance";
 import type {
   Figure,
+  Equation,
   PageData,
   PaperData,
   PaperSource,
@@ -56,20 +57,21 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
 ).toString();
-const options = {
+const PDF_OPTIONS = {
   cMapUrl: "/pdfjs/cmaps/",
   standardFontDataUrl: "/pdfjs/standard_fonts/",
   wasmUrl: "/pdfjs/wasm/",
 };
 
 export type ViewerHandle = {
-  goTo: (page: number) => void;
+  goTo: (page: number, rect?: Rect) => void;
   capture: (page: number, rect?: Rect) => Promise<string>;
 };
 type Props = {
   source: PaperSource;
   data: PaperData | null;
   zoom: number;
+  hardwareAcceleration: boolean;
   activePage: number;
   regionMode: boolean;
   translatingPage?: number;
@@ -92,6 +94,7 @@ type Props = {
   onTranslate: (page: number, force?: boolean) => void;
   onFigure: (figure: Figure) => void;
   onFigureQuestion: (figure: Figure) => void;
+  onEquation: (equation: Equation) => void;
   onError: (message: string) => void;
 };
 
@@ -108,6 +111,7 @@ const PdfPage = memo(function PdfPage({
   onTranslate,
   onFigure,
   onFigureQuestion,
+  onEquation,
 }: {
   number: number;
   width: number;
@@ -121,6 +125,7 @@ const PdfPage = memo(function PdfPage({
   onTranslate: Props["onTranslate"];
   onFigure: Props["onFigure"];
   onFigureQuestion: Props["onFigureQuestion"];
+  onEquation: Props["onEquation"];
 }) {
   const canvasWrap = useRef<HTMLDivElement>(null);
   const renderedCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -139,7 +144,7 @@ const PdfPage = memo(function PdfPage({
   const start = useRef<{ x: number; y: number } | null>(null);
   const rectRef = useRef<Rect | null>(null);
   const [rect, setRect] = useState<Rect | null>(null);
-  const [hovered, setHovered] = useState<Figure | null>(null);
+  const [hovered, setHovered] = useState<Figure | Equation | null>(null);
   useEffect(() => {
     if (!visible) {
       // React-PDF's ref can be detached before its passive cleanup runs.
@@ -170,18 +175,19 @@ const PdfPage = memo(function PdfPage({
     setRect(null);
   };
   const pointerMove = (event: React.PointerEvent) => {
+    if ((event.target as Element).closest("[data-visual-action]")) return;
     if (
       !start.current &&
       (regionMode ||
         event.buttons ||
         event.pointerType === "touch" ||
-        !data?.figures.length)
+        (!data?.figures.length && !data?.equations?.length))
     )
       return;
     const point = normalized(event);
     if (!start.current) {
       if (regionMode || event.buttons || event.pointerType === "touch") return;
-      const figure = data?.figures.find(
+      const figure = [...(data?.figures || []), ...(data?.equations || [])].find(
         ({ rect: r }) =>
           r &&
           point.x >= r.x &&
@@ -375,8 +381,9 @@ const PdfPage = memo(function PdfPage({
         )}
         {hovered?.rect && !regionMode && (
           <div
-            className="figure-hover absolute z-6 pointer-events-none border-[1.5px] border-solid border-[color-mix(in_srgb,_var(--purple)_55%,_transparent)] rounded-[5px] bg-[color-mix(in_srgb,_var(--purple)_3%,_transparent)]"
-            data-figure-hover={hovered.id}
+            className={cn(hovered.kind === "equation" ? "equation-hover" : "figure-hover", "absolute z-6 pointer-events-none border-[1.5px] border-solid border-[color-mix(in_srgb,_var(--purple)_55%,_transparent)] rounded-[5px] bg-[color-mix(in_srgb,_var(--purple)_3%,_transparent)]")}
+            data-figure-hover={hovered.kind !== "equation" ? hovered.id : undefined}
+            data-equation-hover={hovered.kind === "equation" ? hovered.id : undefined}
             style={{
               left: `${hovered.rect.x * 100}%`,
               top: `${hovered.rect.y * 100}%`,
@@ -385,6 +392,7 @@ const PdfPage = memo(function PdfPage({
             }}
           >
             <Button
+              data-visual-action
               className={cn(
                 "figure-ask-floating absolute top-2 right-2 pointer-events-auto flex items-center gap-1.5 bg-background text-primary border border-solid border-border shadow-[0_4px_16px_#0002] rounded-[7px]",
                 "py-[9px] px-3 text-[11px] whitespace-nowrap",
@@ -392,19 +400,20 @@ const PdfPage = memo(function PdfPage({
               )}
               size="sm"
               variant="outline"
-              aria-label={`${hovered.label} 질문하기`}
+              aria-label={`${hovered.label} ${hovered.kind === "equation" ? "설명 보기" : "질문하기"}`}
               onPointerDown={(event) => {
                 event.stopPropagation();
                 window.getSelection()?.removeAllRanges();
               }}
               onPointerUp={(event) => event.stopPropagation()}
               onClick={() => {
-                onFigureQuestion(hovered);
+                if (hovered.kind === "equation") onEquation(hovered);
+                else onFigureQuestion(hovered);
                 setHovered(null);
               }}
             >
-              <MessageCircle size={14} />
-              <span>질문하기</span>
+              {hovered.kind === "equation" ? <Sparkles size={14} /> : <MessageCircle size={14} />}
+              <span>{hovered.kind === "equation" ? "수식 설명" : "질문하기"}</span>
             </Button>
           </div>
         )}
@@ -445,6 +454,10 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
     );
     const residentPages = useRef(renderPages);
     const activePageRef = useRef(props.activePage);
+    const options = useMemo(() => ({
+      ...PDF_OPTIONS,
+      enableHWA: props.hardwareAcceleration,
+    }), [props.hardwareAcceleration]);
     const visualQueue = useRef<Promise<void>>(Promise.resolve());
     const visualContext = useMemo(
       () => ({
@@ -570,13 +583,15 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
     useImperativeHandle(
       ref,
       () => ({
-        goTo(page) {
+        goTo(page, rect) {
           const target = scrollRef.current?.querySelector<HTMLElement>(
             `[data-page="${page}"]`,
           );
           if (target && scrollRef.current)
             scrollRef.current.scrollTo({
-              top: target.offsetTop - 24,
+              top: rect
+                ? target.offsetTop + 40 + rect.y * (target.querySelector<HTMLElement>(".pdf-canvas-wrap")?.clientHeight || 0) - 80
+                : target.offsetTop - 24,
               behavior:
                 policy.lowPower ||
                 Math.abs(target.offsetTop - scrollRef.current.scrollTop) >
@@ -808,6 +823,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
                     onTranslate={props.onTranslate}
                     onFigure={props.onFigure}
                     onFigureQuestion={props.onFigureQuestion}
+                    onEquation={props.onEquation}
                   />
                   {props.translationOpen && (
                     <TranslationPage

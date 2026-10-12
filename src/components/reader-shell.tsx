@@ -35,6 +35,7 @@ import {
   PanelLeftOpen,
   Plus,
   Scan,
+  Sigma,
   Search,
   Settings2,
   Sparkles,
@@ -62,6 +63,7 @@ import type {
   SavedPaper,
   PaperMetadata,
   Figure,
+  Equation,
   CodexModel,
 } from "@/lib/types";
 import { buildContext } from "@/lib/pdf-data";
@@ -89,6 +91,8 @@ import SelectionActions, { type SelectedPassage } from "./selection-actions";
 import ModelControls from "./model-controls";
 import TranslationModelControl from "./translation-model-control";
 import AppearanceControls from "./appearance-controls";
+import EquationIndex from "./equation-index";
+import { useMacDesktop } from "./desktop-chrome";
 import PromptSettings from "./prompt-settings";
 import { PROMPT_STORAGE_KEY, readPromptOverrides, requestPrompt, type PromptOverrides, type PromptProfile } from "@/lib/ai-prompts";
 import AssistantWidthHandle from "./assistant-width-handle";
@@ -347,7 +351,7 @@ export default function ReaderShell() {
 type SelectionModal = {
   id: string;
   kind: "text" | "figure";
-  visualProfile?: "figure" | "table" | "region";
+  visualProfile?: "figure" | "table" | "equation" | "region";
   title: string;
   page: number;
   selection: string;
@@ -393,7 +397,7 @@ function Workspace({
   const [pageInput, setPageInput] = useState("1");
   const [zoom, setZoom] = useState(1);
   const [sidebar, setSidebar] = useState(true);
-  const [leftTab, setLeftTab] = useState<"outline" | "figures">("outline");
+  const [leftTab, setLeftTab] = useState<"outline" | "figures" | "equations">("outline");
   const [tab, setTab] = useState<"chat" | "notes" | SummaryMode>("chat");
   const [summary, setSummary] = useState<PaperSummary>({ text: "" });
   const [briefSummary, setBriefSummary] = useState<PaperSummary>({ text: "" });
@@ -410,6 +414,7 @@ function Workspace({
   const [models, setModels] = useState<CodexModel[]>([]);
   const [preferences, setPreferences] =
     useState<ReaderPreferences>(DEFAULT_PREFERENCES);
+  const desktop = useMacDesktop();
   const [dark, setDark] = useState(false);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [aiStatus, setAIStatus] = useState("");
@@ -455,6 +460,7 @@ function Workspace({
     () => data?.pages.flatMap((item) => item.figures) || [],
     [data],
   );
+  const equations = useMemo(() => data?.pages.flatMap(item=>item.equations || []) || [], [data]);
   const refreshStatus = useCallback(async () => {
     try {
       const response = await fetch("/api/codex/status", { cache: "no-store" });
@@ -636,9 +642,11 @@ function Workspace({
   }, [onUpload]);
   const onLoaded = useCallback((paper: PaperData) => {
     setData(paper);
-    if (savedPage.current > 1)
+    const restoredPage = savedPage.current;
+    savedPage.current = 1;
+    if (restoredPage > 1)
       requestAnimationFrame(() =>
-        viewer.current?.goTo(Math.min(savedPage.current, paper.pages.length)),
+        viewer.current?.goTo(Math.min(restoredPage, paper.pages.length)),
       );
   }, []);
   const goTo = (number: number) => {
@@ -914,7 +922,7 @@ function Workspace({
           mode: mode === "translate" ? "chat" : mode,
           ...buildLocalAIContext(
             data!, value.page, value.selection,
-            mode === "translate" ? "translate" : value.kind === "figure" ? "figure" : "explain",
+            mode === "translate" ? "translate" : value.kind === "figure" && value.visualProfile !== "equation" ? "figure" : "explain",
             value.title,
           ),
           selection: value.selection,
@@ -924,7 +932,9 @@ function Workspace({
             mode === "translate"
               ? "선택한 문장만 번역해 줘."
               : questionText ||
-                (value.kind === "figure"
+                (value.visualProfile === "equation"
+                  ? "이 수식의 기호와 각 항의 의미, 계산 순서, 논문에서의 역할을 쉽게 설명해 줘."
+                  : value.kind === "figure"
                   ? `${value.title}을 설명해 줘.`
                   : "이 문장을 쉽게 설명해 줘."),
         },
@@ -972,7 +982,7 @@ function Workspace({
     caption: string,
     rect?: Rect,
     autoExplain = true,
-    visualProfile: "figure" | "table" | "region" = "region",
+    visualProfile: "figure" | "table" | "equation" | "region" = "region",
   ) => {
     if (!ensureReady()) return;
     const value: SelectionModal = {
@@ -1123,6 +1133,12 @@ function Workspace({
         figure.kind,
       ),
   );
+  const viewerEquation = useStableCallback((equation: Equation) =>
+    void openVisual(equation.page, `${equation.label} 설명`, equation.text, equation.rect, true, "equation"));
+  const goToEquation = (equation: Equation) => {
+    setPage(equation.page);
+    viewer.current?.goTo(equation.page, equation.rect);
+  };
 
   return (
     <main
@@ -1219,7 +1235,7 @@ function Workspace({
         </div>
         <div
           className={cn(
-            "left-tabs border-0 flex border-b-1 border-solid border-b-border py-0 px-5 gap-5.5",
+            "left-tabs border-0 flex border-b-1 border-solid border-b-border py-0 px-4 gap-3",
             "[&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:relative [&_button]:pt-3 [&_button]:pr-0 [&_button]:pb-3.5 [&_button]:pl-0 [&_button]:text-[#959595] [&_button]:text-[11px]",
             "[&_button.active]:text-primary [&_button.active]:font-[550]",
             "[&_button.active::after]:[content:'']",
@@ -1243,6 +1259,9 @@ function Workspace({
           >
             <ImageIcon size={15} />
             그림·표{figures.length > 0 && <small>{figures.length}</small>}
+          </button>
+          <button className={cn(leftTab === "equations" && "active")} onClick={()=>setLeftTab("equations")}>
+            <Sigma size={15} />수식{equations.length > 0 && <small>{equations.length}</small>}
           </button>
         </div>
         <div
@@ -1330,6 +1349,9 @@ function Workspace({
                 </div>
               )}
             </>
+          ) : leftTab === "equations" ? (
+            <EquationIndex equations={equations} loading={!data} busy={!!busy}
+              onGo={goToEquation} onExplain={viewerEquation} onRegion={()=>setRegionMode(true)} />
           ) : (
             <>
               {!figures.length ? (
@@ -1838,10 +1860,12 @@ function Workspace({
               </div>
             )}
             <PdfViewer
+              key={`${source.id}-${desktop && preferences.pdfHardwareAcceleration}`}
               ref={viewer}
               source={source}
               data={data}
               zoom={zoom}
+              hardwareAcceleration={desktop && preferences.pdfHardwareAcceleration}
               onZoomChange={setZoom}
               activePage={page}
               regionMode={regionMode}
@@ -1866,6 +1890,7 @@ function Workspace({
               onTranslate={viewerTranslate}
               onFigure={viewerFigure}
               onFigureQuestion={viewerFigureQuestion}
+              onEquation={viewerEquation}
               onError={toast}
             />
             <footer
@@ -2413,7 +2438,7 @@ function Workspace({
           title={modal.title}
           description={`${modal.page}페이지 · ${title}`}
           icon={
-            modal.kind === "figure" ? (
+            modal.visualProfile === "equation" ? <Sigma size={22} /> : modal.kind === "figure" ? (
               <Scan size={22} />
             ) : (
               <Sparkles size={22} />
@@ -2446,7 +2471,7 @@ function Workspace({
                   "[&_img]:block [&_img]:w-auto [&_img]:h-40 [&_img]:my-0 [&_img]:mx-auto [&_img]:object-contain",
                   "[&.cropped_img]:w-full [&.cropped_img]:h-auto [&.cropped_img]:max-h-62.5 [&.cropped_img]:object-contain",
                   "dark:bg-[#272727] dark:border-border",
-                  modal.title === "선택한 영역" && "cropped",
+                  (modal.title === "선택한 영역" || modal.visualProfile === "equation") && "cropped",
                 )}
               >
                 <NextImage
@@ -2516,7 +2541,7 @@ function Workspace({
               >
                 <LoaderCircle size={17} className="spin animate-reader-spin" />
                 <span>
-                  {modal.kind === "figure"
+                  {modal.visualProfile === "equation" ? "수식과 주변 본문을 함께 살펴보고 있어요" : modal.kind === "figure"
                     ? "그림과 본문을 함께 살펴보고 있어요"
                     : "논문의 맥락에서 읽고 있어요"}
                 </span>
@@ -2726,6 +2751,33 @@ function Workspace({
                 <code>codex login</code>
                 <span>설치 후 개발 서버를 다시 시작하면 연결됩니다.</span>
               </div>
+            )}
+            {desktop && (
+              <section className="my-4 border-t border-border pt-4">
+                <h3 className="mb-3 text-[13px] font-medium">PDF 렌더링</h3>
+                <div className="flex items-center justify-between gap-4">
+                  <label htmlFor="pdf-hardware-acceleration" className="text-[12px] font-medium">
+                    PDF 하드웨어 가속
+                  </label>
+                  <button
+                    id="pdf-hardware-acceleration"
+                    type="button"
+                    role="switch"
+                    aria-checked={preferences.pdfHardwareAcceleration}
+                    aria-describedby="pdf-hardware-acceleration-description"
+                    className={cn(secondaryButtonClassName, "min-w-16 shrink-0", preferences.pdfHardwareAcceleration && "border-primary text-primary")}
+                    onClick={() => setPreferences((previous) => ({
+                      ...previous,
+                      pdfHardwareAcceleration: !previous.pdfHardwareAcceleration,
+                    }))}
+                  >
+                    {preferences.pdfHardwareAcceleration ? "ON" : "OFF"}
+                  </button>
+                </div>
+                <p id="pdf-hardware-acceleration-description" className="mt-2 text-[11px] leading-relaxed text-subtle">
+                  기본값은 OFF입니다. 문서에 따라 성능이 달라질 수 있으며, 변경하면 현재 논문을 다시 불러와 적용합니다.
+                </p>
+              </section>
             )}
             <section
               className={cn(

@@ -11,8 +11,10 @@ function searchable(text: string) {
   let value = "";
   const offsets: number[] = [];
   for (const match of text.matchAll(/-\s*\n\s*|\s+|[^\s]/gu)) {
+    if (match[0].length === 1 && match[0].charCodeAt(0) < 32 && !/\s/u.test(match[0])) continue;
     if (/^-\s*\n/u.test(match[0])) continue;
     const part = /^\s/u.test(match[0]) ? " " : match[0].toLowerCase();
+    if (part === " " && value.endsWith(" ")) continue;
     value += part;
     for (let i = 0; i < part.length; i++) offsets.push(match.index);
   }
@@ -40,7 +42,7 @@ function excerpt(text: string, offset: number, limit: number): string {
   if (start > 0 && nextLine >= start && nextLine < Math.min(offset, start + 250))
     start = nextLine + 1;
   const lastLine = text.lastIndexOf("\n", end);
-  return text.slice(start, lastLine > Math.max(offset, end - 250) ? lastLine : end).trim();
+  return text.slice(start, end < text.length && lastLine > Math.max(offset, end - 250) ? lastLine : end).trim();
 }
 
 function abstract(data: PaperData, currentPage: number): string {

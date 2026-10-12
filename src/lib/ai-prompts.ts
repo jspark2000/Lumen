@@ -2,7 +2,7 @@ import type { RequestMode } from "./types";
 
 export const PROMPT_STORAGE_KEY = "lumen-prompts";
 export const MAX_PROMPT_CHARS = 8000;
-export const PROMPT_PROFILES = ["chat", "explain", "selection-translate", "translate", "figure", "table", "region", "summary", "brief-summary"] as const;
+export const PROMPT_PROFILES = ["chat", "explain", "selection-translate", "translate", "figure", "table", "equation", "region", "summary", "brief-summary"] as const;
 export type PromptProfile = (typeof PROMPT_PROFILES)[number];
 export type PromptKey = "common" | PromptProfile;
 export type PromptOverrides = Partial<Record<PromptKey, string>>;
@@ -64,6 +64,13 @@ export const PROMPTS: Record<PromptKey, { label: string; description: string; te
 절대 차이, 상대 변화율, 퍼센트포인트를 구분하고 계산이 필요하면 비교한 값과 계산 근거를 밝힌다. 데이터셋·분할·평가 조건이 다른 행을 같은 조건처럼 비교하지 않는다.
 헤더·각주·셀을 읽을 수 없으면 어떤 비교가 불가능한지 말한다. 대시, 빈칸, 미보고 수치를 0으로 취급하지 않는다. 표 전체를 반복 전사하기보다 질문에 필요한 비교와 한계에 집중한다.`,
   },
+  equation: {
+    label: "수식 설명",
+    description: "인식한 수식의 설명과 후속 질문에 적용됩니다.",
+    text: `첨부된 수식 이미지를 기준으로 분수, 위첨자·아래첨자, 합·적분 범위와 괄호를 정확히 읽는다. 추출 텍스트의 기호나 순서가 이미지와 다르면 이미지를 우선한다.
+먼저 이 수식이 무엇을 계산하거나 정의하는지 쉽게 설명한다. 이어서 핵심 기호와 각 항의 의미, 계산 순서와 직관, 논문에서 맡는 역할을 주변 본문과 연결한다.
+변수 정의와 가정은 제공된 본문에서 확인되는 범위에서 설명한다. 불명확한 기호를 추측하거나 없는 유도·수식 번호를 만들어내지 않는다. 설명에 필요한 수식은 LaTeX로 표기하고, 후속 질문에는 그 질문을 우선한다.`,
+  },
   region: {
     label: "선택 영역 설명",
     description: "직접 드래그해 지정한 PDF 영역에 적용됩니다.",
@@ -110,7 +117,7 @@ export function requestPrompt(profile: PromptProfile, overrides: PromptOverrides
 }
 
 export function isCompatiblePrompt(mode: RequestMode, profile: PromptProfile, selection?: string): boolean {
-  if (mode === "figure") return ["figure", "table", "region"].includes(profile);
+  if (mode === "figure") return ["figure", "table", "equation", "region"].includes(profile);
   if (mode === "chat") return profile === "chat" || (!!selection?.trim() && ["explain", "selection-translate"].includes(profile));
   return mode === profile;
 }
