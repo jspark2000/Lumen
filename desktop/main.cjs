@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, shell, utilityProcess } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, MenuItem, nativeTheme, screen, shell, utilityProcess } = require("electron");
 const { existsSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
@@ -91,7 +91,12 @@ async function startServer() {
 async function openWindow() {
   await serverReady;
   if (quitting) return;
-  if (window && !window.isDestroyed()) { window.show(); window.focus(); return; }
+  if (window && !window.isDestroyed()) {
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+    return;
+  }
   window = new BrowserWindow({
     title: "Lumen",
     width: 1440,
@@ -143,18 +148,34 @@ async function openWindow() {
   await current.loadURL(ORIGIN);
 }
 
+async function openSettings() {
+  await openWindow();
+  if (window && !window.isDestroyed()) {
+    window.webContents.send("lumen:open-settings");
+  }
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => { void openWindow().catch(failStartup); });
   app.whenReady().then(() => {
-    Menu.setApplicationMenu(Menu.buildFromTemplate([
+    const menu = Menu.buildFromTemplate([
       { role: "appMenu" },
       { label: "파일", submenu: [{ role: "close" }] },
       { role: "editMenu" },
       { label: "보기", submenu: [{ role: "reload" }, { role: "togglefullscreen" }, ...(!app.isPackaged ? [{ role: "toggleDevTools" }] : [])] },
       { role: "windowMenu" },
-    ]));
+    ]);
+    // Keep the standard macOS app menu, with Settings between About and Services.
+    menu.items[0].submenu.insert(1, new MenuItem({ type: "separator" }));
+    menu.items[0].submenu.insert(2, new MenuItem({
+      id: "lumen-settings",
+      label: "설정…",
+      accelerator: "Command+,",
+      click: () => { void openSettings().catch(failStartup); },
+    }));
+    Menu.setApplicationMenu(menu);
     serverReady = startServer();
     return openWindow();
   }).catch(failStartup);
@@ -170,6 +191,11 @@ function failStartup(error) {
     message: error.message,
   }).finally(() => app.quit());
 }
+
+// macOS keeps the app menu available after the last reader window is closed.
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
 
 app.on("before-quit", (event) => {
   if (shutdownComplete || !server?.pid) return;

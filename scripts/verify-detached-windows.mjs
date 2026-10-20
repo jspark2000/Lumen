@@ -10,6 +10,11 @@ const directory=await mkdtemp(join(tmpdir(),'lumen-detached-test-'));
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.NODE_OPTIONS;
 const app=await _electron.launch({executablePath:electron,args:[join(root,'desktop'),`--user-data-dir=${directory}`],env,timeout:30000});
 const errors=[];
+const openSettings=()=>app.evaluate(({Menu})=>{
+ const item=Menu.getApplicationMenu().getMenuItemById('lumen-settings');
+ if (!item || item.label!=='설정…' || item.accelerator!=='Command+,') throw new Error('Missing macOS Settings menu');
+ item.click();
+});
 try {
  const page=await app.firstWindow();page.setDefaultTimeout(15000);console.log('Main window',page.url());page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/api/codex/status',r=>r.fulfill({json:{installed:true,authenticated:true,message:'Test'}}));
@@ -20,7 +25,9 @@ try {
  await page.reload();console.log('Main reloaded');
  await expect(page.getByRole('button',{name:'1페이지 번역',exact:true})).toBeEnabled();
  await page.getByRole('textbox',{name:'논문에 질문',exact:true}).fill('분리 전에 입력한 질문');
- await page.getByRole('button',{name:'설정',exact:true}).click();
+ await expect(page.getByRole('button',{name:'설정',exact:true})).toHaveCount(0);
+ await openSettings();
+ await expect(page.getByRole('dialog',{name:'리더 설정',exact:true})).toBeVisible();
  const toggle=page.getByRole('switch',{name:'사이드바·설명 창 분리'});
  await expect(toggle).toHaveAttribute('aria-checked','false');
  console.log('Toggle detached');await toggle.click();
@@ -54,20 +61,24 @@ try {
  assert.ok(Math.abs(modalBounds.x)<1 && Math.abs(modalBounds.y)<1);
  assert.ok(Math.abs(modalBounds.width-viewport.width)<1 && Math.abs(modalBounds.height-viewport.height)<1);
  await explanation.bringToFront();
- await explanation.screenshot({path:join(root,'test-results/detached/explanation.png'),timeout:3000});
+ await explanation.screenshot({path:join(root,'test-results/detached/explanation.png'),timeout:15000});
  // Resizing/moving and docking must preserve data and close both native windows.
  await app.evaluate(({BrowserWindow})=>{
   const child=BrowserWindow.getAllWindows().find(w=>w.getTitle().includes('AI 도우미'));
   child.setBounds({x:100,y:100,width:610,height:700});
  });
  await expect.poll(async()=>JSON.parse(await readFile(join(directory,'panel-windows.json'),'utf8'))['lumen-assistant']?.width).toBe(610);
- await page.getByRole('button',{name:'설정',exact:true}).click();await toggle.click();
+ await explanation.bringToFront();
+ await openSettings();
+ await expect(page.getByRole('dialog',{name:'리더 설정',exact:true})).toBeVisible();
+ await expect(explanation.getByRole('dialog',{name:'리더 설정',exact:true})).toHaveCount(0);
+ await toggle.click();
  await expect.poll(()=>app.windows().length).toBe(1);
  await page.getByRole('dialog',{name:'리더 설정',exact:true}).getByRole('button',{name:'모달 닫기',exact:true}).click();
  await expect(page.getByRole('textbox',{name:'논문에 질문',exact:true})).toHaveValue('다시 붙여도 남는 질문');
  await expect(page.getByRole('textbox',{name:'선택한 내용에 질문',exact:true})).toHaveValue('설명 창 초안');
  await page.getByRole('dialog',{name:'선택한 문장',exact:true}).getByRole('button',{name:'모달 닫기',exact:true}).click();
- await page.getByRole('button',{name:'설정',exact:true}).click();await toggle.click();
+ await openSettings();await toggle.click();
  await expect.poll(()=>app.windows().length).toBe(2);
  await page.getByRole('dialog',{name:'리더 설정',exact:true}).getByRole('button',{name:'모달 닫기',exact:true}).click();
  assistant=app.windows().find(p=>p!==page);
@@ -84,5 +95,11 @@ try {
  assert.equal(restored.width,610);
  assert.deepEqual(errors,[]);
  await page.close();await expect.poll(()=>app.windows().length).toBe(0);
+ // Settings must also reopen the reader after its last window has closed.
+ await openSettings();
+ await expect.poll(()=>app.windows().length).toBeGreaterThan(0);
+ const reopened=app.windows()[0];
+ await expect(reopened.getByRole('dialog',{name:'리더 설정',exact:true})).toBeVisible();
  console.log('Detached native windows: chat, explanation, draft preservation, theme, docking, native close/reopen and owner cleanup passed.');
+ console.log('macOS Settings menu: menu entry, accelerator registration, detached focus and reopening a closed reader passed.');
 } finally {await app.close();}

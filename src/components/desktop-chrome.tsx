@@ -4,7 +4,11 @@ import { useSyncExternalStore, type ReactNode } from "react";
 
 declare global {
   interface Window {
-    lumenDesktop?: { platform: string; setDetachedWindows?: (enabled: boolean) => Promise<boolean> };
+    lumenDesktop?: {
+      platform: string;
+      setDetachedWindows?: (enabled: boolean) => Promise<boolean>;
+      onOpenSettings?: (listener: () => void) => () => void;
+    };
   }
 }
 

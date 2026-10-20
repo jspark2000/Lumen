@@ -1,9 +1,26 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+const settingsListeners = new Set();
+let pendingSettings = false;
+ipcRenderer.on("lumen:open-settings", () => {
+  // The menu can recreate a closed reader before React has subscribed.
+  pendingSettings = settingsListeners.size === 0;
+  for (const listener of settingsListeners) listener();
+});
+
 // Fixed desktop capabilities and PDF operations; no paths or raw IPC API.
 contextBridge.exposeInMainWorld("lumenDesktop", {
   platform: process.platform,
   setDetachedWindows: (enabled) => ipcRenderer.invoke("lumen:detached-windows", enabled),
+  onOpenSettings: (listener) => {
+    if (typeof listener !== "function") throw new TypeError("Expected a settings listener");
+    settingsListeners.add(listener);
+    if (pendingSettings) {
+      pendingSettings = false;
+      listener();
+    }
+    return () => { settingsListeners.delete(listener); };
+  },
 });
 contextBridge.exposeInMainWorld("lumenNativePdf", {
   version: 1,

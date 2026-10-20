@@ -419,6 +419,14 @@ function Workspace({
   const [preferences, setPreferences] =
     useState<ReaderPreferences>(DEFAULT_PREFERENCES);
   const desktop = useMacDesktop();
+  useEffect(() => {
+    if (!desktop) return;
+    return window.lumenDesktop?.onOpenSettings?.(() => {
+      setPromptSettings(false);
+      setShortcuts(false);
+      setSettings(true);
+    });
+  }, [desktop]);
   const detachWindows = useDetachedWindows(desktop && preferences.detachedWindows);
   const [assistantDetached, setAssistantDetached] = useState(false);
   const [dark, setDark] = useState(false);
@@ -1613,13 +1621,13 @@ function Workspace({
             >
               {dark ? <Sun size={17} /> : <Moon size={17} />}
             </button>
-            <button
+            {!desktop && <button
               className={iconButtonClassName}
               onClick={() => setSettings(true)}
               aria-label="설정"
             >
               <Settings2 size={17} />
-            </button>
+            </button>}
           </div>
         </header>
         <div
