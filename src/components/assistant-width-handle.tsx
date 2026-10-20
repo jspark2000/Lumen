@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useWindowSurface } from "./detached-window";
 import { GripVertical } from "lucide-react";
 
 const STORAGE_KEY = "lumen-assistant-width";
@@ -9,12 +10,13 @@ const MIN_WIDTH = 320;
 const MAX_WIDTH = 760;
 
 export default function AssistantWidthHandle() {
+  const { detached } = useWindowSurface();
   const handleRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handle = handleRef.current;
-    const columns = handle?.parentElement?.parentElement;
-    if (!handle || !columns) return;
+    const columns = handle?.closest<HTMLElement>(".reader-columns");
+    if (detached || !handle || !columns) return;
     let preferred = DEFAULT_WIDTH;
     try {
       const saved: unknown = JSON.parse(
@@ -152,7 +154,7 @@ export default function AssistantWidthHandle() {
       window.removeEventListener("keydown", escape, true);
       window.removeEventListener("blur", cancel);
     };
-  }, []);
+  }, [detached]);
 
   return (
     <div

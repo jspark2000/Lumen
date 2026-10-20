@@ -1,5 +1,12 @@
 import { cn } from "@/lib/utils";
 
+// Apply only to generated answers, including their streaming fallback.
+// The existing Markdown palette continues to apply in dark mode.
+export const answerMarkdownClassName = cn(
+  "not-dark:[&_.markdown]:text-black",
+  "not-dark:[&_.markdown_:is(h1,h2,h3,h4,h5,h6,strong,blockquote,code,table)]:text-black",
+);
+
 // Semantic class hooks are also used by navigation and browser checks.
 export const markdownClassName = cn(
   "markdown",

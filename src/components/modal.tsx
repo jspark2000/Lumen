@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 import { Button } from "./ui/button";
+import { useWindowSurface } from "./detached-window";
 import { useFloatingDialog } from "./use-floating-dialog";
 
 export default function Modal({
@@ -34,7 +35,9 @@ export default function Modal({
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const descriptionId = useId();
-  const ref = useFloatingDialog(nonBlocking, collapsed);
+  const { detached } = useWindowSurface();
+  const floating = nonBlocking && !detached;
+  const ref = useFloatingDialog(floating, collapsed);
   return (
     <Dialog
       open
@@ -54,10 +57,10 @@ export default function Modal({
           "mobile:max-h-[calc(100dvh_-_24px)] mobile:rounded-[10px]",
           "reader-dialog fixed z-101 p-0 gap-0 max-w-[calc(100vw_-_32px)]",
           "[translate:none]",
-          "[&:not(.floating-dialog)]:left-[50%] [&:not(.floating-dialog)]:top-[50%]",
-          "[&:not(.floating-dialog)]:[translate:none]",
-          "[&:not(.floating-dialog)]:[transform:translate(-50%,_-50%)]!",
-          "[&:not(.floating-dialog)]:animate-none",
+          "[&:not(.floating-dialog):not(.detached-dialog)]:left-[50%] [&:not(.floating-dialog):not(.detached-dialog)]:top-[50%]",
+          "[&:not(.floating-dialog):not(.detached-dialog)]:[translate:none]",
+          "[&:not(.floating-dialog):not(.detached-dialog)]:[transform:translate(-50%,_-50%)]!",
+          "[&:not(.floating-dialog):not(.detached-dialog)]:animate-none",
           "[&.floating-dialog]:top-auto [&.floating-dialog]:left-auto [&.floating-dialog]:right-5 [&.floating-dialog]:bottom-5 [&.floating-dialog]:w-117.5 [&.floating-dialog]:max-w-[calc(100vw_-_16px)]",
           "[&.floating-dialog]:max-h-[min(720px,_78dvh)] [&.floating-dialog]:transform-none [&.floating-dialog]:z-80 [&.floating-dialog]:border [&.floating-dialog]:border-solid [&.floating-dialog]:border-border",
           "[&.floating-dialog]:shadow-[0_12px_48px_#0003] [&.floating-dialog]:animate-none [&.floating-dialog]:transition-none",
@@ -65,7 +68,8 @@ export default function Modal({
           "mobile:[&.floating-dialog]:w-[min(470px,_calc(100vw_-_24px))] mobile:[&.floating-dialog]:right-3 mobile:[&.floating-dialog]:bottom-3 mobile:[&.floating-dialog]:max-h-[72dvh]",
           "sm:max-w-[calc(100vw_-_32px)]",
           className,
-          nonBlocking
+          detached && "detached-dialog",
+          floating
             ? cn(
                 "floating-dialog",
                 "[&[data-gesture='drag']]:[will-change:transform]",
@@ -77,7 +81,7 @@ export default function Modal({
                 "[&.collapsed_.modal-header]:border-b-0",
               )
             : "",
-          collapsed ? "collapsed" : "",
+          floating && collapsed ? "collapsed" : "",
         )}
         onInteractOutside={(event) => {
           if (nonBlocking) event.preventDefault();
@@ -92,7 +96,7 @@ export default function Modal({
             "[&_h2]:text-[15px] [&_h2]:font-[550] [&_h2]:m-0",
             "mobile:py-3 mobile:px-4",
           )}
-          title={nonBlocking ? "드래그하여 이동" : undefined}
+          title={floating ? "드래그하여 이동" : undefined}
         >
           <div className="modal-heading flex items-center gap-2.5 min-w-0">
             {icon && (
@@ -111,7 +115,7 @@ export default function Modal({
             )}
           </div>
           <div className="modal-header-actions flex gap-[3px] shrink-0">
-            {nonBlocking && (
+            {floating && (
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -138,7 +142,7 @@ export default function Modal({
           </div>
         </header>
         {children}
-        {nonBlocking && (
+        {floating && (
           <>
             {(["n", "ne", "e", "s", "sw", "w", "nw"] as const).map(
               (direction) => (

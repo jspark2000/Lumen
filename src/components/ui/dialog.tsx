@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
+import { useWindowSurface } from "@/components/detached-window";
 import { Button } from "@/components/ui/button";
 
 function Dialog({
@@ -23,7 +24,8 @@ function DialogTrigger({
 function DialogPortal({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
+  const surface = useWindowSurface();
+  return <DialogPrimitive.Portal data-slot="dialog-portal" container={surface.document?.body} {...props} />;
 }
 
 function DialogClose({

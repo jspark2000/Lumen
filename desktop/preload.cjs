@@ -1,7 +1,10 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 // Fixed desktop capabilities and PDF operations; no paths or raw IPC API.
-contextBridge.exposeInMainWorld("lumenDesktop", { platform: process.platform });
+contextBridge.exposeInMainWorld("lumenDesktop", {
+  platform: process.platform,
+  setDetachedWindows: (enabled) => ipcRenderer.invoke("lumen:detached-windows", enabled),
+});
 contextBridge.exposeInMainWorld("lumenNativePdf", {
   version: 1,
   engine: "coregraphics-vimage",

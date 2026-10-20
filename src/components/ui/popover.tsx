@@ -2,6 +2,7 @@
 "use client";
 
 import * as React from "react";
+import { useWindowSurface } from "@/components/detached-window";
 import { cn } from "@/lib/utils";
 import { Popover as PopoverPrimitive } from "radix-ui";
 
@@ -23,8 +24,9 @@ function PopoverContent({
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  const surface = useWindowSurface();
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={surface.document?.body}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}

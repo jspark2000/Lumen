@@ -77,3 +77,10 @@ test("translation model names restore only safe bounded identifiers", () => {
     );
   }
 });
+
+test("detached windows are opt-in and accept only stored booleans", () => {
+  assert.equal(DEFAULT_PREFERENCES.detachedWindows, false);
+  assert.equal(readPreferences({ detachedWindows: true }).detachedWindows, true);
+  for (const detachedWindows of [undefined, false, "true", 1, null, {}])
+    assert.equal(readPreferences({ detachedWindows }).detachedWindows, false);
+});

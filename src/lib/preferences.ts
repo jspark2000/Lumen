@@ -14,6 +14,7 @@ export type ReaderPreferences = {
   reasoning: ReasoningEffort | "";
   translationModel: string;
   pdfHardwareAcceleration: boolean;
+  detachedWindows: boolean;
 };
 export const DEFAULT_PREFERENCES: ReaderPreferences = {
   accent: "#62666e",
@@ -28,6 +29,7 @@ export const DEFAULT_PREFERENCES: ReaderPreferences = {
   reasoning: "",
   translationModel: "",
   pdfHardwareAcceleration: false,
+  detachedWindows: false,
 };
 export const EFFORT_LABELS: Record<ReasoningEffort, string> = {
   low: "Low · 빠르게",
@@ -74,6 +76,8 @@ export function readPreferences(value: unknown): ReaderPreferences {
     result.translationModel = saved.translationModel;
   if (typeof saved.pdfHardwareAcceleration === "boolean")
     result.pdfHardwareAcceleration = saved.pdfHardwareAcceleration;
+  if (typeof saved.detachedWindows === "boolean")
+    result.detachedWindows = saved.detachedWindows;
   for (const group of FONT_GROUPS) {
     const font = saved.fonts?.[group.id];
     if (typeof font === "number" && Number.isFinite(font))

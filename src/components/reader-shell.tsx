@@ -85,6 +85,7 @@ import {
 } from "@/lib/zotero-types";
 import LibraryDialog from "./library-dialog";
 import Markdown from "./lazy-markdown";
+import { answerMarkdownClassName } from "./markdown-styles";
 import { useStableCallback } from "./use-stable-callback";
 import Modal from "./modal";
 import SelectionActions, { type SelectedPassage } from "./selection-actions";
@@ -95,6 +96,7 @@ import EquationIndex from "./equation-index";
 import { useMacDesktop } from "./desktop-chrome";
 import PromptSettings from "./prompt-settings";
 import { PROMPT_STORAGE_KEY, readPromptOverrides, requestPrompt, type PromptOverrides, type PromptProfile } from "@/lib/ai-prompts";
+import DetachedWindow, { useDetachedWindows } from "./detached-window";
 import AssistantWidthHandle from "./assistant-width-handle";
 import {
   DEFAULT_PREFERENCES,
@@ -417,6 +419,8 @@ function Workspace({
   const [preferences, setPreferences] =
     useState<ReaderPreferences>(DEFAULT_PREFERENCES);
   const desktop = useMacDesktop();
+  const detachWindows = useDetachedWindows(desktop && preferences.detachedWindows);
+  const [assistantDetached, setAssistantDetached] = useState(false);
   const [dark, setDark] = useState(false);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [aiStatus, setAIStatus] = useState("");
@@ -1167,7 +1171,7 @@ function Workspace({
             "[&_>_.sidebar]:hidden",
             "mobile:[&_.breadcrumb_>_.brand]:hidden",
           ),
-        !rightOpen &&
+        (!rightOpen || assistantDetached) &&
           cn("right-hidden", "[&_.reader-columns]:grid-cols-[minmax(0,_1fr)]"),
       )}
       onDragEnter={(event) => {
@@ -1932,6 +1936,9 @@ function Workspace({
           </section>
 
           {rightOpen && (
+            <DetachedWindow enabled={detachWindows} kind="assistant" title={`Lumen · AI 도우미 · ${title}`}
+              onClose={() => setRightOpen(false)} onDetached={setAssistantDetached}
+              onFailure={() => toast("별도 창을 열지 못해 읽기 화면에 표시합니다.")}>
             <aside
               className={cn(
                 "assistant-panel relative border-0 flex flex-col min-w-0 min-h-0 bg-background border-l-1 border-solid border-l-border overflow-hidden",
@@ -2012,7 +2019,7 @@ function Workspace({
                       </button>
                     )}
                   </div>
-                  <div className="flex-1 min-h-0 overflow-auto p-5 [&_.markdown]:text-chat" aria-busy={busy?.target === summaryMode}>
+                  <div className={cn("flex-1 min-h-0 overflow-auto p-5 [&_.markdown]:text-chat", answerMarkdownClassName)} aria-busy={busy?.target === summaryMode}>
                     {busy?.target === summaryMode && (
                       <p role="status" className="flex items-center gap-2 text-menu text-muted-foreground mb-3">
                         <LoaderCircle size={14} className="animate-reader-spin" />{summaryTitle}을 작성하고 있습니다…
@@ -2123,6 +2130,7 @@ function Workspace({
                               "dark:[&.error]:bg-[#392e2b] dark:[&.error]:border-[#584237]",
                               message.role,
                               message.error && "error",
+                              message.role === "assistant" && !message.error && answerMarkdownClassName,
                             )}
                           >
                             <div
@@ -2436,6 +2444,7 @@ function Workspace({
                 </>
               )}
             </aside>
+            </DetachedWindow>
           )}
         </div>
       </div>
@@ -2450,6 +2459,8 @@ function Workspace({
         />
       )}
       {modal && (
+        <DetachedWindow enabled={detachWindows} kind="explanation" title={`Lumen · ${modal.title} · ${title}`}
+          onClose={closeModal} onFailure={() => toast("별도 창을 열지 못해 읽기 화면에 표시합니다.")}>
         <Modal
           title={modal.title}
           description={`${modal.page}페이지 · ${title}`}
@@ -2576,6 +2587,7 @@ function Workspace({
               <div
                 className={cn(
                   "explanation-answer pt-2",
+                  answerMarkdownClassName,
                   "[&_.markdown]:text-[13px] [&_.markdown]:leading-[2]",
                 )}
               >
@@ -2718,6 +2730,7 @@ function Workspace({
             </form>
           </div>
         </Modal>
+        </DetachedWindow>
       )}
       {settings && (
         <Modal
@@ -2775,6 +2788,23 @@ function Workspace({
                 <code>codex login</code>
                 <span>설치 후 개발 서버를 다시 시작하면 연결됩니다.</span>
               </div>
+            )}
+            {desktop && (
+              <section className="my-4 border-t border-border pt-4">
+                <h3 className="mb-3 text-[13px] font-medium">창 분리</h3>
+                <div className="flex items-center justify-between gap-4">
+                  <label htmlFor="detached-windows" className="text-[12px] font-medium">사이드바·설명 창 분리</label>
+                  <button id="detached-windows" type="button" role="switch"
+                    aria-checked={preferences.detachedWindows} aria-describedby="detached-windows-description"
+                    className={cn(secondaryButtonClassName, "min-w-16 shrink-0", preferences.detachedWindows && "border-primary text-primary")}
+                    onClick={() => setPreferences(previous => ({ ...previous, detachedWindows: !previous.detachedWindows }))}>
+                    {preferences.detachedWindows ? "ON" : "OFF"}
+                  </button>
+                </div>
+                <p id="detached-windows-description" className="mt-2 text-[11px] leading-relaxed text-subtle">
+                  AI 도우미와 문장·수식·그림 설명을 별도 macOS 창으로 열어 다른 모니터로 옮길 수 있습니다. 끄면 대화와 입력 내용을 유지한 채 읽기 화면으로 돌아옵니다. 창 위치와 크기는 자동으로 기억합니다.
+                </p>
+              </section>
             )}
             {desktop && (
               <section className="my-4 border-t border-border pt-4">

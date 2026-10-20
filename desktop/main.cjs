@@ -1,14 +1,16 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell, utilityProcess } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, shell, utilityProcess } = require("electron");
 const { existsSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { HOST, PORT, ORIGIN, assertAppleSilicon, shellPath, assertPortAvailable, isAppURL, isExternalURL } = require("./runtime.cjs");
 const { installNativeCapture } = require("./native-capture.cjs");
+const { installPanelWindows } = require("./panel-windows.cjs");
 
 app.setName("Lumen");
 nativeTheme.themeSource = "light";
 const dataDirectory = app.commandLine.getSwitchValue("user-data-dir");
 app.setPath("userData", dataDirectory ? resolve(dataDirectory) : join(app.getPath("appData"), "Lumen"));
+const configurePanels = installPanelWindows({ ipcMain, screen, shell, directory: app.getPath("userData") });
 const nativeCapture = installNativeCapture({
   ipcMain,
   binary: app.isPackaged ? join(process.resourcesPath, "native/lumen-pdf-capture") : resolve(__dirname, "../.desktop/native/lumen-pdf-capture"),
@@ -103,6 +105,7 @@ async function openWindow() {
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: join(__dirname, "preload.cjs") },
   });
   const current = window;
+  const panelWindow = configurePanels(current);
   current.webContents.on("did-start-navigation", (_event, _url, inPlace, mainFrame) => {
     if (mainFrame && !inPlace) void nativeCapture.closeOwner(current.webContents.id);
   });
@@ -123,7 +126,10 @@ async function openWindow() {
       ],
     } });
   });
-  current.webContents.setWindowOpenHandler(({ url }) => {
+  current.webContents.setWindowOpenHandler((details) => {
+    const panel = panelWindow(details);
+    if (panel) return panel;
+    const { url } = details;
     if (isExternalURL(url)) void shell.openExternal(url).catch(() => {});
     return { action: "deny" };
   });
