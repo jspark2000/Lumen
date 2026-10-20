@@ -30,7 +30,7 @@ import {
 import { extractPaper } from "@/lib/pdf-data";
 import { createWorkerPdfAnalysis } from "@/lib/pdf-analysis-client";
 import { createNativePdfCapture } from "@/lib/native-pdf-capture";
-import { TRANSLATION_POLICY_VERSION } from "@/lib/translation-source";
+import { TRANSLATION_POLICY_VERSION, buildTranslationPageText } from "@/lib/translation-source";
 import {
   browserPerformancePolicy,
   canvasPixelRatio,
@@ -827,6 +827,8 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
                   />
                   {props.translationOpen && (
                     <TranslationPage
+                      onSelection={props.onSelection}
+                      sourceText={buildTranslationPageText(data?.pages[i])}
                       visible={renderPages.has(i + 1)}
                       number={i + 1}
                       width={width * translationRatio}

@@ -349,7 +349,7 @@ test("failed retranslation keeps the saved version and never marks the new parti
         messages: [],
         notes: [],
         translations: { 1: "기존에 저장된 번역입니다." },
-        translationVersions: { 1: 3 },
+        translationVersions: { 1: 4 },
         bookmarked: false,
         page: 1,
       }),
@@ -1481,7 +1481,7 @@ test("legacy translations remain readable and update on explicit translation wit
           ).translationVersions?.[1],
       ),
     )
-    .toBe(3);
+    .toBe(4);
   const session = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("lumen-session:demo-attention") || "{}"),
   );

@@ -1,3 +1,4 @@
+import { numberedTranslationSource } from "@/lib/translation-alignment";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -130,8 +131,9 @@ function buildPrompt(input: z.infer<typeof schema>) {
       "EXCLUDE running page headers, footers, page numbers, footnote/endnote bodies and their callout markers, author/affiliation/email blocks, arXiv/version/date stamps, publisher/conference/copyright metadata, and other page furniture. Do not confuse these with meaningful section headings, in-text bibliography citations, mathematical superscripts/subscripts, or scientific figure/table captions: preserve those, the actual paper title, paragraph structure, numerical values, and mathematical notation.",
       "The currentPage source is already a best-effort body-only extraction; do not reintroduce excluded page furniture from the image. Use the page image to repair body reading order, formulas and genuinely missing body text.",
       "Figures and tables in preservedVisuals are inserted unchanged by the application. Translate ONLY their captions. Do NOT translate, describe, reconstruct, redraw, or output the figure/table contents, chart labels, legends, axes, table headers, cells, or values. Do NOT recreate tables as Markdown. For EACH preserved visual, output its exact [[LUMEN_VISUAL:id]] marker on a separate paragraph at its original reading-order location. Respect captionPosition: when before, put the complete translated caption paragraph BEFORE the marker; otherwise put it AFTER the marker. Keep the Figure N or Table N label unchanged. Use the supplied caption text and image to translate the whole caption, not a summary. Output each marker exactly once. Never create image URLs or markers for other pages or unknown IDs.",
+      "The currentPage has [L1], [L2], ... source-line IDs. Before EACH translated paragraph, heading, list, or display-math block, emit a separate HTML comment <!-- LUMEN_SOURCE:start-end --> using the actual first and last source-line numbers translated by that block (e.g. <!-- LUMEN_SOURCE:12-16 -->), then a blank line. Preserve natural paragraphs; do not translate one PDF line at a time. Never print the [L...] prefixes. Do not invent IDs. Omit the comment only when no current-page source lines support a block. Visual markers must remain standalone; place a caption source comment immediately before its caption, not before the visual marker. For boundary-spanning sentences, map only the current-page portion.",
       "Use pageBoundaryContext.previousPage and nextPage ONLY to complete sentences that cross the current page boundary. If the current page starts mid-sentence, recover that sentence's beginning from the previous page; if it ends mid-sentence, append the continuation from the next page through the end of that same sentence. Output each reconstructed sentence as one complete natural translated sentence, not a dangling fragment, and only once within this page's translation. Never translate unrelated neighboring sentences, entire neighboring paragraphs/pages, or invent an unavailable continuation. If a sentence ends normally or a new section/paragraph begins, do not merge it with the neighboring page.",
-      "Rejoin line-wrapped words where appropriate without removing genuine compound-word hyphens. Format math with $ or $$ delimiters. Output ONLY the translated main content and visual markers, with no preamble, explanatory notes, or page-boundary labels.",
+      "Rejoin line-wrapped words where appropriate without removing genuine compound-word hyphens. Format math with $ or $$ delimiters. Output ONLY the translated main content, source-mapping comments, and visual markers, with no preamble, explanatory notes, or page-boundary labels.",
     ].join(" ");
   return [
     input.retrievalSource ? retrievalInstructions : assistantInstructions,
@@ -145,7 +147,7 @@ function buildPrompt(input: z.infer<typeof schema>) {
     `PAPER: ${JSON.stringify(input.title)}; CURRENT PAGE: ${input.page}`,
     "SOURCE_DATA_JSON:",
     JSON.stringify({
-      currentPage: input.pageText,
+      currentPage: input.mode === "translate" ? numberedTranslationSource(input.pageText) : input.pageText,
       paperContext: input.context,
       ...(input.mode === "translate"
         ? {

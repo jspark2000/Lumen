@@ -1,12 +1,12 @@
 import type { PageTextBox } from "./page-layout";
-import type { PaperData, Rect, TranslationBoundaryContext } from "./types";
+import type { PaperData, PageData, Rect, TranslationBoundaryContext } from "./types";
 import {
   markTranslationSource,
   translationVisuals,
 } from "./translation-visuals";
 import type { TranslationVisual } from "./types";
 
-export const TRANSLATION_POLICY_VERSION = 3;
+export const TRANSLATION_POLICY_VERSION = 4;
 const BOUNDARY_LIMIT = 12000;
 
 type TranslationPageSource = {
@@ -193,6 +193,13 @@ function boundaryText(text: string, side: "start" | "end") {
   return lineStart >= 0 ? tail.slice(lineStart + 1) : tail;
 }
 
+export function buildTranslationPageText(page?: PageData) {
+  return markTranslationSource(
+    page ? (page.translationText ?? page.text) : "",
+    translationVisuals(page?.figures || []),
+  );
+}
+
 export function buildTranslationSource(
   data: PaperData,
   number: number,
@@ -212,7 +219,7 @@ export function buildTranslationSource(
     data.pages.find((item) => item.number === number)?.figures || [],
   );
   return {
-    pageText: markTranslationSource(body(number) || "", visuals),
+    pageText: buildTranslationPageText(data.pages.find(item => item.number === number)),
     context: "",
     translationVisuals: visuals,
     translationContext: {

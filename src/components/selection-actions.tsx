@@ -7,6 +7,8 @@ import { Button } from "./ui/button";
 export type SelectedPassage = {
   text: string;
   page: number;
+  origin?: "translation";
+  sourceText?: string;
   bounds: { left: number; top: number; bottom: number; width: number };
 };
 export default function SelectionActions({
@@ -34,10 +36,10 @@ export default function SelectionActions({
   );
   useEffect(() => {
     const root = document.querySelector(".pdf-scroll");
-    root?.addEventListener("scroll", onDismiss);
+    root?.addEventListener("scroll", onDismiss, true);
     window.addEventListener("resize", onDismiss);
     return () => {
-      root?.removeEventListener("scroll", onDismiss);
+      root?.removeEventListener("scroll", onDismiss, true);
       window.removeEventListener("resize", onDismiss);
     };
   }, [onDismiss]);
@@ -71,7 +73,7 @@ export default function SelectionActions({
             { id: "chat", label: "질문하기", icon: MessageCircle },
             { id: "translate", label: "번역", icon: Languages },
           ] as const
-        ).map(({ id, label, icon: Icon }) => (
+        ).filter(({ id }) => selection.origin !== "translation" || id !== "translate").map(({ id, label, icon: Icon }) => (
           <Button
             variant="ghost"
             size="sm"

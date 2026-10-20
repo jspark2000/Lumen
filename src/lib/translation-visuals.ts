@@ -1,3 +1,4 @@
+import { stripSourceMarkers } from "./translation-alignment";
 import type { Figure, TranslationVisual } from "./types";
 
 export const TRANSLATION_WIDTH_KEY = "lumen-translation-width";
@@ -138,5 +139,5 @@ export function prepareVisualMarkdown(
 }
 
 export function copyTranslation(text: string) {
-  return text.replace(/\[\[LUMEN_VISUAL:[^\]\r\n]+\]\]/g, "").trim();
+  return stripSourceMarkers(text).replace(/\[\[LUMEN_VISUAL:[^\]\r\n]+\]\]/g, "").trim();
 }

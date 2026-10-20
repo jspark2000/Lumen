@@ -1,3 +1,4 @@
+import { numberedTranslationSource } from "../src/lib/translation-alignment";
 import { test } from "node:test";
 import { PROMPTS, PROMPT_PROFILES, MAX_PROMPT_CHARS } from "../src/lib/ai-prompts";
 import assert from "node:assert/strict";
@@ -435,7 +436,8 @@ test("translation prompt uses body-only instructions and validates adjacent-page
       translation.translationContext,
     );
     assert.deepEqual(source.preservedVisuals, translation.translationVisuals);
-    assert.equal(source.currentPage, translation.pageText);
+    assert.equal(source.currentPage, numberedTranslationSource(translation.pageText));
+    assert.ok(prompt.includes("LUMEN_SOURCE:start-end"));
     for (const badContext of [
       { previousPage: { page: 2, text: "wrong page" } },
       { nextPage: { page: 5, text: "wrong page" } },

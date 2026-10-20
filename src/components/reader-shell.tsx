@@ -355,6 +355,8 @@ type SelectionModal = {
   title: string;
   page: number;
   selection: string;
+  origin?: "translation";
+  sourceText?: string;
   image?: string;
   answer: string;
   question: string;
@@ -875,6 +877,7 @@ function Workspace({
     selection: string,
     number: number,
     intent: SelectionModal["intent"] = "explain",
+    passage?: SelectedPassage,
   ) => {
     if (busy?.target === "modal") cancel();
     const value: SelectionModal = {
@@ -883,6 +886,8 @@ function Workspace({
       title: "선택한 문장",
       page: number,
       selection,
+      origin: passage?.origin,
+      sourceText: passage?.sourceText,
       answer: "",
       question: "",
       intent,
@@ -921,17 +926,28 @@ function Workspace({
         {
           mode: mode === "translate" ? "chat" : mode,
           ...buildLocalAIContext(
-            data!, value.page, value.selection,
+            data!, value.page, value.sourceText || value.selection,
             mode === "translate" ? "translate" : value.kind === "figure" && value.visualProfile !== "equation" ? "figure" : "explain",
             value.title,
           ),
           selection: value.selection,
+          ...(value.origin === "translation" ? {
+            pageText: value.sourceText
+              ? `선택한 번역 문단에 연결된 원문:\n${value.sourceText.slice(0, 16000)}\n\n주변 원문:\n${buildLocalAIContext(data!, value.page, value.sourceText, "explain").pageText}`
+              : (data!.pages.find(p => p.number === value.page)?.text || "").slice(0, 50000),
+          } : {}),
           image: value.image,
           history,
           question:
             mode === "translate"
               ? "선택한 문장만 번역해 줘."
-              : questionText ||
+              : value.origin === "translation"
+                ? `${questionText || "선택한 번역문을 쉽게 설명해 줘."}\n선택한 문장은 한국어 번역문입니다. ${
+                    value.sourceText
+                      ? "제공된 대응 원문은 선택한 번역 문단의 원문 줄 범위입니다. 그중 선택한 번역문에 해당하는 내용을 중심으로 설명하고, 번역과 원문의 차이가 있으면 원문을 기준으로 알려 주세요."
+                      : "정확한 원문 줄 연결이 없는 번역입니다. 제공된 페이지 원문에서 근거를 확인하고, 대응 구간이 불명확하면 추측하지 마세요."
+                  }`
+                : questionText ||
                 (value.visualProfile === "equation"
                   ? "이 수식의 기호와 각 항의 의미, 계산 순서, 논문에서의 역할을 쉽게 설명해 줘."
                   : value.kind === "figure"
@@ -2429,7 +2445,7 @@ function Workspace({
           selection={selectedPassage}
           onDismiss={dismissSelection}
           onChoose={(intent) =>
-            openSelection(selectedPassage.text, selectedPassage.page, intent)
+            openSelection(selectedPassage.text, selectedPassage.page, intent, selectedPassage)
           }
         />
       )}
@@ -2463,6 +2479,14 @@ function Workspace({
               )}
             >
               <blockquote>{modal.selection}</blockquote>
+              {modal.origin === "translation" && (modal.sourceText ? (
+                <details className="mt-3 text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">대응 원문 보기</summary>
+                  <p className="mt-2 whitespace-pre-wrap">{modal.sourceText}</p>
+                </details>
+              ) : (
+                <p className="mt-3 text-xs text-muted-foreground">원문 줄 연결이 없는 번역입니다. 다시 번역하면 원문과 연결됩니다.</p>
+              ))}
             </div>
             {modal.image && (
               <div
@@ -2511,7 +2535,7 @@ function Workspace({
                       icon: <Languages size={14} />,
                     },
                   ] as const
-                ).map((item) => (
+                ).filter(item => modal.origin !== "translation" || item.id !== "translate").map((item) => (
                   <button
                     key={item.id}
                     className={cn(modal.intent === item.id && "active")}

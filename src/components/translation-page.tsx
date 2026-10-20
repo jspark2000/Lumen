@@ -28,6 +28,8 @@ import { DEFAULT_PAGE_LAYOUT } from "@/lib/page-layout";
 import Markdown from "./lazy-markdown";
 import { Button } from "./ui/button";
 import TranslationVisual from "./translation-visual";
+import type { SelectedPassage } from "./selection-actions";
+import { alignedSourceText } from "@/lib/translation-alignment";
 
 const NO_FIGURES: Figure[] = [];
 
@@ -56,6 +58,8 @@ function TranslationPage({
   onResizeCancel,
   onResizeKey,
   onResetWidth,
+  sourceText = "",
+  onSelection,
 }: {
   number: number;
   width: number;
@@ -81,6 +85,8 @@ function TranslationPage({
   onResizeCancel: PointerEventHandler<HTMLDivElement>;
   onResizeKey: KeyboardEventHandler<HTMLDivElement>;
   onResetWidth: () => void;
+  sourceText?: string;
+  onSelection: (selection: SelectedPassage) => void;
 }) {
   const format = layout || DEFAULT_PAGE_LAYOUT;
   const { content } = format;
@@ -93,6 +99,30 @@ function TranslationPage({
       body ? prepareVisualMarkdown(body, visuals, !pending && !error) : "",
     [body, visuals, pending, error],
   );
+  const selectPassage = (article: HTMLElement) => {
+    // Selection is finalized after pointerup (and Shift+Arrow keyup).
+    setTimeout(() => {
+      if (!article.isConnected || pending) return;
+      const selection = window.getSelection();
+      const text = selection?.toString().trim();
+      if (!text || text.length < 3 || !selection?.rangeCount ||
+        !article.contains(selection.anchorNode) || !article.contains(selection.focusNode)) return;
+      const range = selection.getRangeAt(0);
+      const blocks = [...article.querySelectorAll<HTMLElement>(".markdown > *")]
+        .filter(block => range.intersectsNode(block) && block.textContent?.trim());
+      // If any selected block is unmapped, don't present a partial match as the
+      // source for the whole selection. Older translations use page context.
+      const ranges = blocks.map(block => ({
+        start: Number(block.dataset.sourceStart), end: Number(block.dataset.sourceEnd),
+      }));
+      const bounds = range.getBoundingClientRect();
+      onSelection({
+        text: text.slice(0, 16000), page: number, origin: "translation",
+        sourceText: alignedSourceText(sourceText, ranges),
+        bounds: { left: bounds.left, top: bounds.top, bottom: bounds.bottom, width: bounds.width },
+      });
+    }, 0);
+  };
   const renderImage = useCallback(
     (src?: string) => {
       const figure = src?.startsWith(VISUAL_URL_PREFIX)
@@ -198,7 +228,7 @@ function TranslationPage({
                 role="status"
                 title={
                   outdated
-                    ? "이전 번역입니다. 다시 번역하면 그림·표 원본을 유지합니다."
+                    ? "이전 번역입니다. 다시 번역하면 원문 줄 연결을 사용할 수 있습니다."
                     : "본문 중심 번역이 저장되었습니다."
                 }
               >
@@ -271,6 +301,10 @@ function TranslationPage({
             <div aria-hidden="true" />
           ) : body ? (
             <article
+              onPointerUp={event => selectPassage(event.currentTarget)}
+              onKeyUp={event => {
+                if (event.key.startsWith("Arrow") && event.shiftKey) selectPassage(event.currentTarget);
+              }}
               className={cn(
                 "translation-paper",
                 "[&_.markdown_>_p:has(.translation-visual[data-wide])]:[column-span:all]",
@@ -301,7 +335,7 @@ function TranslationPage({
               lang="ko"
               data-columns={format.columns}
             >
-              <Markdown renderImage={renderImage}>{rendered}</Markdown>
+              <Markdown renderImage={renderImage} sourceLineCount={sourceText ? sourceText.split("\n").length : 0}>{rendered}</Markdown>
             </article>
           ) : pending ? (
             <div
