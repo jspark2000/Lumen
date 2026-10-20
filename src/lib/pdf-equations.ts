@@ -5,9 +5,11 @@ import type { Equation, PageLayout, Rect } from "./types";
 type Box = { text: string; x: number; y: number; width: number; height: number; order: number };
 type Block = { items: Box[]; top: number; bottom: number; lane: number; minTop?: number; maxBottom?: number };
 const operators = /[=∝∑∏∫√∇≈≠≤≥↦]/u;
+const mathSymbols = /[=∝∑∏∫√∇≈≠≤≥↦∼α-ωΑ-Ω+−|]/u;
 const words = (text: string) => text.match(/\b[a-zA-Z]{3,}\b/g)?.length || 0;
 const clean = (text: string) => [...text].filter(c=>c.charCodeAt(0)>=32 || c==="\n" || c==="\t").join("");
-const equationNumber = (text: string) => /^\(([A-Z]?\d+(?:\.\d+)*[a-z]?)\)$/i.exec(text.trim())?.[1];
+// PDF.js may merge a right-hand label into the preceding script ("2], (2)").
+const equationNumber = (text: string) => /(?:^|\s)\(([A-Z]?\d+(?:\.\d+)*[a-z]?)\)$/i.exec(text.trim())?.[1];
 
 // Display math is separated vertically from prose. Cluster its text fragments
 // before classifying it so fractions, scripts and aligned rows stay together.
@@ -66,16 +68,19 @@ export function detectPageEquations(
         maxBottom:index<labels.length-1 ? (centers[index]+centers[index+1])/2 : undefined}] : [];
     });
   });
+  // Keep math continuation rows before requiring an operator: expectations,
+  // norms, and subsequent aligned rows need not contain an equals sign.
   const candidates = numberedBlocks.filter(block => {
     block.items = block.items.filter(b=>!/^(then|where|and|or|with|for)[.,:]?$/i.test(b.text.trim()));
     if (!block.items.length) return false;
     block.top = Math.min(...block.items.map(b=>b.y));
     block.bottom = Math.max(...block.items.map(b=>b.y+b.height));
     const text = clean(block.items.map(b=>b.text).join(" "));
-    return operators.test(text) && words(text)<9 &&
+    return (operators.test(text) || mathSymbols.test(text) || block.items.every(b=>b.height<bodyHeight*0.85)) && words(text)<9 &&
       !block.items.some(b=>words(clean(b.text))>=5) &&
-      block.items.some(b=>!equationNumber(b.text) && b.width>5);
-  }).sort((a,b)=>a.top-b.top);
+      block.items.some(b=>!/^\([A-Z]?\d+(?:\.\d+)*[a-z]?\)$/i.test(b.text.trim()) && b.width>5);
+  }).sort((a,b)=>a.lane-b.lane || a.top-b.top);
+  // Join within each column so an equation in the other column cannot interrupt it.
   const joined: Block[] = [];
   for (const block of candidates) {
     const previous = joined.at(-1);
@@ -88,7 +93,10 @@ export function detectPageEquations(
       previous.bottom = block.bottom;
     } else joined.push({...block,items:[...block.items]});
   }
-  return joined.map((block,index) => {
+  return joined.filter(block => {
+    const text = clean(block.items.map(b=>b.text).join(" "));
+    return operators.test(text) || (block.items.some(b=>equationNumber(b.text)) && mathSymbols.test(text));
+  }).sort((a,b)=>a.top-b.top).map((block,index) => {
     const number = block.items.map(b=>equationNumber(b.text)).find(Boolean);
     const left = Math.max(0,Math.min(...block.items.map(b=>b.x))-5);
     const top = Math.max(0,block.top-5,block.minTop ?? 0);

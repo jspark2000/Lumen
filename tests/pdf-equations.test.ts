@@ -73,3 +73,39 @@ test("real sample PDF detects numbered and unnumbered math without table complex
     assert.ok(equations[3].text.includes("cos"));
   }finally{await task.destroy();}
 });
+
+test("protein paper: numbered expectations and all rows of equations 4 and 7 are retained",async()=>{
+  const fixture=JSON.parse(await readFile("tests/fixtures/protein-equations.json","utf8"));
+  const equations=fixture.pages.flatMap((page: {number:number;viewport:typeof viewport;lines:PageTextBox[];layout:typeof layout})=>
+    detectPageEquations(page.number,page.viewport,page.lines,page.layout));
+  assert.deepEqual(equations.map((e: {number:string})=>e.number),["2","3","4","7","6"]);
+  for(const [number,top,bottom,fragments] of [
+    ["2",618.9,632.5,["Ey∼pdata","2], (2)"]],
+    ["4",114.1,165.2,["Dθ(x; σ)","Eσ,y,n","(y − cskip"]],
+    ["7",609.2,634.1,["L = L0","+ α3"]],
+  ] as const){
+    const eq=equations.find((e: {number:string})=>e.number===number)!;
+    assert.ok(eq,`equation ${number} detected`);
+    assert.ok(eq.rect.y*792<=top && (eq.rect.y+eq.rect.height)*792>=bottom,`equation ${number} covers every row`);
+    assert.ok(eq.rect.y*792>=top-7 && (eq.rect.y+eq.rect.height)*792<=bottom+7,`equation ${number} excludes surrounding prose`);
+    for(const fragment of fragments) assert.ok(eq.text.includes(fragment));
+  }
+});
+
+test("continuation rows merge within their column despite an intervening equation in the other column",()=>{
+  const equations=detectPageEquations(2,viewport,[
+    line("L = α + β",70,150,130),
+    line("+ γ + δ",80,170,100),line("(7)",270,170,18),
+    line("E = x + y",350,160,130),line("(8)",530,160,18),
+  ],{...layout,columns:2});
+  assert.equal(equations.length,2);
+  assert.ok(equations.find(e=>e.number==="7")?.text.includes("L = α"));
+  assert.ok(equations.every(e=>e.rect.width<0.5));
+});
+
+test("isolated mathematical prose fragments and plain numbered text are not equations",()=>{
+  assert.deepEqual(detectPageEquations(1,viewport,[
+    line("+ α",150,130,20),line("Experiment results (2)",70,200,170),
+    line("The following experiment includes a reference to equation (3)",60,260,470),
+  ],layout),[]);
+});
