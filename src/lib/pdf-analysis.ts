@@ -90,7 +90,16 @@ function analyzePage(input: PageSnapshot): AnalyzedPage {
   const headings: OutlineItem[] = [];
   for (let i = 0; i < captionLines.length; i++) {
     const line = captionLines[i];
-    const match = matchVisualCaption(line.text);
+    const next = captionLines[i + 1];
+    const continuation = next &&
+      next.y > line.y + line.height * 0.65 &&
+      next.y - line.y <= Math.max(12, line.height * 1.65) &&
+      Math.abs(next.x - line.x) <= 3 &&
+      next.height <= line.height * 1.25 &&
+      !matchVisualCaption(next.text)
+      ? next.text : undefined;
+    const inlineMatch = matchVisualCaption(line.text);
+    const match = inlineMatch ?? matchVisualCaption(line.text, continuation);
     if (match) {
       const { kind, label } = match;
       let caption = line.text;
@@ -99,6 +108,9 @@ function analyzePage(input: PageSnapshot): AnalyzedPage {
         const next = captionLines[j];
         const rowCells =
           kind === "table" &&
+          // The aligned description under a standalone label is caption text;
+          // prose in the other page column is not a cell on that row.
+          !(!inlineMatch && j === i + 1) &&
           captionLines.some(
             (other) =>
               other !== next &&
@@ -251,7 +263,7 @@ export class PdfAnalysisSession {
       const first = page.lines.find(
         (line) =>
           Math.abs(line.y - figure.y) < 0.002 &&
-          matchVisualCaption(line.text)?.label === figure.label,
+          Math.abs(line.x - caption.x) < 0.002,
       );
       if (!first) continue;
       const boundary = graphics

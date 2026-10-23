@@ -84,6 +84,71 @@ test("adjacent tables stay in their own columns, including text and footnotes", 
   assert.ok((right.y + right.height) * 800 >= 315);
 });
 
+test("avermitilol-style Table 1 has a separate caption line and widely spaced outer rules", () => {
+  const session = new PdfAnalysisSession();
+  const item = (str: string, x: number, y: number, width: number) => ({
+    str, dir: "ltr", transform: [7, 0, 0, 7, x, y], width, height: 7,
+    fontName: "test", hasEOL: true,
+  });
+  session.page({ number: 3, viewport, items: [
+    item("Table 1 and Table S1 list the strains.", 40, 400, 240),
+    item("The neighboring column continues its body text here.", 40, 71, 240),
+    item("Table 1", 307, 61, 25),
+    item("Bacterial strains and plasmids used.", 307, 71, 114),
+    item("Name", 313, 84, 17),
+    item("Relevant characteristics", 371, 84, 68),
+    item("Reference", 511, 84, 30),
+    ...Array.from({ length: 22 }, (_, i) => [
+      item(`S${i}`, 313, 105 + i * 16, 20),
+      item("A description of the modified strain.", 371, 105 + i * 16, 95),
+      item("This study", 511, 105 + i * 16, 30),
+    ]).flat(),
+    item("The article body resumes below the table with another paragraph.", 307, 500, 245),
+    item("Further details of the methods are described in this section.", 307, 510, 245),
+  ] });
+  session.visuals(3, new Float64Array([
+    3, 307, 75, 558, 75, 0, 0,
+    3, 307, 88, 558, 88, 0, 0,
+    3, 307, 461, 558, 461, 0, 0,
+  ]));
+  const figures = session.getPage(3).data.figures;
+  assert.equal(figures.length, 1);
+  const fig = figures[0];
+  assert.equal(fig.label, "Table 1");
+  assert.equal(fig.caption, "Table 1 Bacterial strains and plasmids used.");
+  assert.ok(fig.rect);
+  assert.ok(fig.rect.x * 600 > 290, "neighboring prose stays outside the table");
+  assert.ok(fig.rect.y * 800 <= 77, "column headings stay inside the table");
+  assert.ok((fig.rect.y + fig.rect.height) * 800 >= 461, "the final row and bottom rule are included");
+  assert.ok((fig.rect.y + fig.rect.height) * 800 < 490, "body prose below the table stays outside");
+});
+
+test("standalone labels require an aligned nearby description, not a wrapped reference", () => {
+  assert.equal(matchVisualCaption("Table 1"), null);
+  assert.equal(matchVisualCaption("Table 1", "and Table 2 list the strains."), null);
+  for (const [x, y] of [[90, 111], [50, 160]]) {
+    const session = new PdfAnalysisSession();
+    session.page({ number: 1, viewport, items: [
+      { str: "Table 1", dir: "ltr", transform: [10, 0, 0, 10, 50, 100], width: 35, height: 10, fontName: "test", hasEOL: true },
+      { str: "Bacterial strains and plasmids used.", dir: "ltr", transform: [10, 0, 0, 10, x, y], width: 200, height: 10, fontName: "test", hasEOL: true },
+    ] });
+    assert.deepEqual(session.getPage(1).data.figures, []);
+  }
+});
+
+test("distant matching rules separated by prose are not joined without table rows", () => {
+  const rect = detectVisualBounds(viewport, new Float64Array(),
+    [caption("Table 1", 40, 60)],
+    Array.from({ length: 20 }, (_, i) => line(
+      "This is a paragraph in the main article, not a row of table cells.",
+      40, 110 + i * 16, 250,
+    )),
+    [drawing(40, 80, 290, 80), drawing(40, 96, 290, 96), drawing(40, 450, 290, 450)],
+  ).get("Table 1")!;
+  assert.ok(rect);
+  assert.ok((rect.y + rect.height) * 800 < 110);
+});
+
 test("a decorative rule above the caption does not replace the table below it", () => {
   const rect = detectVisualBounds(
     viewport,

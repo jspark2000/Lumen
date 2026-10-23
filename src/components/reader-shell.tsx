@@ -1255,7 +1255,7 @@ function Workspace({
             "short-screen:pb-4.5",
           )}
         >
-          <h1>{title}</h1>
+          <h1 className="line-clamp-5" title={title}>{title}</h1>
           <p>{source.id === demo.id ? "Vaswani et al. · 2017" : source.name}</p>
           <span className="paper-page-count block mt-2 text-[10px] text-muted-foreground">
             {pageCount || "—"}페이지

@@ -1,12 +1,14 @@
 // Publishers use both punctuation and typography to separate a label from its
 // caption (including letter-spaced small caps and appendix/extended-data IDs).
-export function matchVisualCaption(text: string) {
+export function matchVisualCaption(text: string, continuation?: string) {
   const match =
     /^(?:(Supplementary|Extended\s+Data)\s+)?(F\s*I\s*G\s*U\s*R\s*E|F\s*I\s*G\.?|T\s*A\s*B\s*L\s*E)\s*([A-Z]?\d+[a-z]?|[IVX]+)\s*([:.|｜]?)(.*)$/i.exec(
       text,
     );
   if (!match) return null;
-  const tail = match[5].trim();
+  // A caller may supply the next line only after checking its position. Keep
+  // bare labels invalid for text-only callers (they may be prose references).
+  const tail = match[5].trim() || continuation?.trim();
   // A line starting with a cross-reference is not a caption.
   if (
     !tail ||

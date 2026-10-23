@@ -352,6 +352,37 @@ export function detectVisualBounds(
       (direction !== "side" && Math.min(beforeDistance, afterDistance) > 130)
     )
       continue;
+    // Some tables have only top/header/bottom rules, hundreds of points apart.
+    // Continuous multi-column rows between matching rules are stronger evidence
+    // than the prose heuristic, which also matches long descriptions in cells.
+    const ruledTable = table ? candidates
+      .filter((b) =>
+        Math.abs(b.left - seed.left) < 3 &&
+        Math.abs(b.right - seed.right) < 3 &&
+        b.bottom - b.top < 3 &&
+        Math.abs(b.top - seed.top) > 20)
+      .map((b) => union(seed, b))
+      .filter((region) => {
+        if (crossesCaption(region)) return false;
+        const rows = text.filter((t) =>
+          t.left >= region.left - 2 && t.right <= region.right + 2 &&
+          t.top >= region.top - 1 && t.bottom <= region.bottom + 1)
+          .sort((a, b) => a.top - b.top);
+        let bottom = region.top;
+        let cells = 0;
+        for (const row of rows) {
+          if (row.top - bottom > 30) return false;
+          bottom = Math.max(bottom, row.bottom);
+          if (rows.some((other) => other !== row &&
+            Math.abs(other.top - row.top) < 3 &&
+            other.left > row.right + 8)) cells++;
+        }
+        return cells >= 3 && region.bottom - bottom <= 30;
+      })
+      .sort((a, b) => (b.bottom - b.top) - (a.bottom - a.top))[0] : undefined;
+    const insideRuledTable = (b: Box) => !!ruledTable &&
+      b.left >= ruledTable.left - 2 && b.right <= ruledTable.right + 2 &&
+      b.top >= ruledTable.top - 1 && b.bottom <= ruledTable.bottom + 1;
     const blocked = (a: Box, b: Box) => {
       const top = Math.min(a.bottom, b.bottom),
         bottom = Math.max(a.top, b.top);
@@ -359,6 +390,7 @@ export function detectVisualBounds(
         bottom > top &&
         prose.some(
           (p) =>
+            !insideRuledTable(p) &&
             p.top >= top - 1 &&
             p.bottom <= bottom + 1 &&
             overlapX(p, union(a, b)) > Math.min(p.right - p.left, 60),
@@ -390,7 +422,7 @@ export function detectVisualBounds(
           0,
         );
         if (
-          verticalGap > (table ? 110 : 90) ||
+          (verticalGap > (table ? 110 : 90) && !insideRuledTable(candidate)) ||
           horizontalGap > (table ? 55 : 100) ||
           blocked(box, candidate)
         )
@@ -434,7 +466,7 @@ export function detectVisualBounds(
           inTable(t) ||
           !inLane(t) ||
           inCaption(t) ||
-          prose.includes(t) ||
+          (prose.includes(t) && !insideRuledTable(t)) ||
           t.top < viewport.height * 0.055 ||
           t.bottom > viewport.height * 0.96
         )
