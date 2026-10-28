@@ -17,10 +17,10 @@ for await (const line of createInterface({ input: process.stdin })) {
   const message = JSON.parse(line);
   if (typeof message.id === "string" && message.id.startsWith("retrieval-") && message.result) {
     retrievalResults.push(JSON.parse(message.result.contentItems[0].text));
-    if (retrievalResults.length < 3) {
+    if (retrievalResults.length < 6) {
       send({ id: `retrieval-${retrievalResults.length + 1}`, method: "item/tool/call", params: {
         threadId, turnId, callId: `call-${retrievalResults.length + 1}`, namespace: null, tool: "collect_paper_evidence",
-        arguments: { actions: [{ kind: "search", query: retrievalResults.length === 1 ? "warmup" : "SECRET" }] },
+        arguments: { actions: [{ kind: "search", query: ["beam", "warmup", "validation", "evaluation", "optimization", "SECRET"][retrievalResults.length] }] },
       } });
     } else {
       notify("thread/tokenUsage/updated", { tokenUsage: { total: { inputTokens: 1234, outputTokens: 100, cachedInputTokens: 400 } } });

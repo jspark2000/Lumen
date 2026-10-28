@@ -3,7 +3,7 @@ import { estimateTextTokens } from "./ai-context";
 import { buildContext, paperChunks, searchPaperChunks } from "./paper-context";
 import type { AIRequest, PaperData } from "./types";
 
-export const RETRIEVAL_LIMITS = { initialTokens: 2000, evidenceTokens: 6000, rounds: 2, operations: 4, sourceChars: 2_000_000 };
+export const RETRIEVAL_LIMITS = { initialTokens: 4000, evidenceTokens: 8000, rounds: 5, operations: 10, sourceChars: 2_000_000 };
 export const retrievalSourceSchema = z.object({
   pages: z.array(z.object({ number: z.number().int().min(1).max(10000), text: z.string().max(RETRIEVAL_LIMITS.sourceChars) }).strict()).min(1).max(10000),
   outline: z.array(z.object({ title: z.string().max(500), page: z.number().int().min(1).max(10000), level: z.number().int().min(0).max(100) }).strict()).max(10000),
@@ -19,7 +19,7 @@ const requestSchema = z.object({ actions: z.array(actionSchema).min(1).max(2) })
 // Generated protocol in codex-cli 0.162.1: DynamicToolSpec / DynamicToolCallResponse.
 export const paperEvidenceTool = {
   type: "function", name: "collect_paper_evidence",
-  description: "Retrieve additional evidence from the current paper ONLY when initial excerpts cannot answer the question. One call is one exploration round; at most two rounds, each with up to two search/read actions (four actions total). Batch independent searches in one call. Search returns source chunks with page citations, IDs and neighbor IDs; read uses those IDs to obtain missing adjacent context. Already supplied full chunks are not repeated. After no new evidence or exhausted budget, answer from available evidence and state any remaining uncertainty. Never call for a question already answered by the supplied text.",
+  description: `Retrieve additional evidence from the current paper ONLY when initial excerpts cannot answer the question. One call is one exploration round; at most ${RETRIEVAL_LIMITS.rounds} rounds, each with up to two search/read actions (${RETRIEVAL_LIMITS.operations} actions total). Batch independent searches in one call. Search returns source chunks with page citations, IDs and neighbor IDs; read uses those IDs to obtain missing adjacent context. Already supplied full chunks are not repeated. After no new evidence or exhausted budget, answer from available evidence and state any remaining uncertainty. Never call for a question already answered by the supplied text.`,
   inputSchema: z.toJSONSchema(requestSchema),
 };
 

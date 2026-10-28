@@ -53,7 +53,7 @@ function request(data: unknown) {
   });
 }
 
-test("PDF-only dynamic tools return local evidence, enforce two rounds and record actual usage without sending the snapshot", async () => {
+test("PDF-only dynamic tools return local evidence, enforce five rounds and record actual usage without sending the snapshot", async () => {
   const previous = process.env.CODEX_BIN;
   process.env.CODEX_BIN = resolve("tests/fixtures/codex-cli.mjs");
   const retrievalSource = { outline: [], pages: [
@@ -61,6 +61,9 @@ test("PDF-only dynamic tools return local evidence, enforce two rounds and recor
     { number: 2, text: "2 Decoding\nBeam width is 4." },
     { number: 3, text: "3 Training\nWarmup lasts 4000 steps." },
     { number: 4, text: "4 Unrelated\nSECRET_DOCUMENT_TEXT must stay local." },
+    { number: 5, text: "5 Validation\nValidation uses held-out samples." },
+    { number: 6, text: "6 Evaluation\nEvaluation reports accuracy." },
+    { number: 7, text: "7 Optimization\nOptimization uses Adam." },
   ] };
   try {
     const response = await POST(request({ ...input, pageText: "", context: "Initial context.", question: "__retrieval__", retrievalSource }));
@@ -72,9 +75,13 @@ test("PDF-only dynamic tools return local evidence, enforce two rounds and recor
     assert.ok(!result.prompt.includes("Warmup lasts 4000"));
     assert.ok(result.retrievalResults[0].excerpts.some((chunk: { text: string }) => chunk.text.includes("Beam width")));
     assert.ok(result.retrievalResults[1].excerpts.some((chunk: { text: string }) => chunk.text.includes("4000")));
-    assert.ok(result.retrievalResults[2].error);
+    assert.equal(result.retrievalResults.length, 6);
+    for (const resultItem of result.retrievalResults.slice(0, 5)) assert.ok(resultItem.excerpts.length > 0);
+    assert.ok(result.retrievalResults[5].error);
+    assert.ok(result.prompt.includes("at most 5 sequential retrieval rounds"));
+    assert.ok(events.some((event) => event.type === "status" && event.message.includes("(5/5)")));
     const metrics = events.find((event) => event.type === "metrics");
-    assert.equal(metrics.retrieval.rounds, 2);
+    assert.equal(metrics.retrieval.rounds, 5);
     assert.equal(metrics.usage.inputTokens, 1234);
     const wrongThread = await (await POST(request({ ...input, pageText: "", question: "__retrieval_wrong_thread__", retrievalSource }))).text();
     assert.ok(wrongThread.includes('"type":"error"'));
