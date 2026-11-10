@@ -19,8 +19,8 @@ export type ReaderPreferences = {
 export const DEFAULT_PREFERENCES: ReaderPreferences = {
   accent: "#62666e",
   fonts: {
-    menu: 11,
-    outline: 11,
+    menu: 12,
+    outline: 12,
     chat: 13,
     translation: 14,
     notes: 13,

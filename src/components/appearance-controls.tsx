@@ -56,7 +56,7 @@ export default function AppearanceControls({
           className={cn(
             "theme-colors flex flex-wrap gap-2 items-center",
             "[&_>_button]:flex [&_>_button]:items-center [&_>_button]:gap-1.5 [&_>_button]:border [&_>_button]:border-solid [&_>_button]:border-border [&_>_button]:rounded-[7px] [&_>_button]:py-[7px]",
-            "[&_>_button]:px-2 [&_>_button]:text-[10px]",
+            "[&_>_button]:px-2 [&_>_button]:text-[11px]",
             "[&_>_button[aria-pressed='true']]:border-primary [&_>_button[aria-pressed='true']]:bg-accent",
             "[&_>_button_>_span]:h-3 [&_>_button_>_span]:w-3 [&_>_button_>_span]:rounded-full",
           )}
@@ -75,7 +75,7 @@ export default function AppearanceControls({
           ))}
           <label
             className={cn(
-              "custom-color flex gap-[7px] items-center text-[10px] text-subtle",
+              "custom-color flex gap-[7px] items-center text-[11px] text-subtle",
               "[&_input]:w-6 [&_input]:h-6 [&_input]:p-[1px] [&_input]:border [&_input]:border-solid [&_input]:border-border",
               "[&_input]:[background:none]",
               "[&_input]:rounded-[4px] [&_input]:cursor-pointer",
@@ -123,9 +123,9 @@ export default function AppearanceControls({
           className={cn(
             "font-settings flex flex-col gap-3",
             "[&_>_div]:grid [&_>_div]:grid-cols-[105px_minmax(0,_1fr)_46px_15px] [&_>_div]:gap-3 [&_>_div]:items-center",
-            "[&_label]:text-[11px] [&_label]:text-subtle",
-            "[&_input]:p-[5px] [&_input]:w-11.5 [&_input]:border [&_input]:border-solid [&_input]:border-border [&_input]:rounded-[4px] [&_input]:bg-background [&_input]:text-[11px]",
-            "[&_>_div_>_span]:text-[9px] [&_>_div_>_span]:text-muted-foreground",
+            "[&_label]:text-[12px] [&_label]:text-subtle",
+            "[&_input]:p-[5px] [&_input]:w-11.5 [&_input]:border [&_input]:border-solid [&_input]:border-border [&_input]:rounded-[4px] [&_input]:bg-background [&_input]:text-[12px]",
+            "[&_>_div_>_span]:text-[11px] [&_>_div_>_span]:text-muted-foreground",
             "mobile:[&_>_div]:grid-cols-[85px_minmax(0,_1fr)_42px_12px] mobile:[&_>_div]:gap-2",
           )}
         >

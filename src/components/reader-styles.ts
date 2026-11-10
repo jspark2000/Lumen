@@ -16,7 +16,7 @@ export const primaryButtonClassName = cn(
 
 export const secondaryButtonClassName = cn(
   "secondary-button",
-  "inline-flex items-center justify-center py-2 px-[11px] border border-solid border-border bg-background rounded-[6px] text-[11px]",
+  "inline-flex items-center justify-center py-2 px-[11px] border border-solid border-border bg-background rounded-[6px] text-[12px]",
   "[&:hover]:bg-accent [&:hover]:text-primary",
 );
 
@@ -24,7 +24,7 @@ export const documentLoadingClassName = cn(
   "document-loading",
   "flex flex-col items-center justify-center min-h-95 text-center text-primary p-7.5",
   "[&_p]:text-[13px] [&_p]:mt-5 [&_p]:mr-0 [&_p]:mb-2 [&_p]:ml-0",
-  "[&_span]:text-muted-foreground [&_span]:text-[11px]",
+  "[&_span]:text-muted-foreground [&_span]:text-[12px]",
 );
 
 export const floatingResizeHandleClassName = cn(

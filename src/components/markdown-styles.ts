@@ -24,7 +24,7 @@ export const markdownClassName = cn(
   "[&_ol]:pl-[19px] [&_ol]:mt-[9px] [&_ol]:mr-0 [&_ol]:mb-[13px] [&_ol]:ml-0",
   "[&_li]:my-[5px] [&_li]:mx-0",
   "[&_strong]:font-semibold [&_strong]:text-foreground",
-  "[&_blockquote]:border-0 [&_blockquote]:my-[13px] [&_blockquote]:mx-0 [&_blockquote]:border-l-[2px] [&_blockquote]:border-solid [&_blockquote]:border-l-[#b1b1b1] [&_blockquote]:py-0.5 [&_blockquote]:px-3 [&_blockquote]:text-[#989898]",
+  "[&_blockquote]:border-0 [&_blockquote]:my-[13px] [&_blockquote]:mx-0 [&_blockquote]:border-l-[2px] [&_blockquote]:border-solid [&_blockquote]:border-l-[#b1b1b1] [&_blockquote]:py-0.5 [&_blockquote]:px-3 [&_blockquote]:text-muted-foreground",
   "[&_code]:text-[0.9em] [&_code]:text-primary [&_code]:bg-accent [&_code]:rounded-[3px] [&_code]:py-0.5 [&_code]:px-1",
   "[&_pre]:p-3 [&_pre]:overflow-auto [&_pre]:bg-accent [&_pre]:rounded-[6px]",
   "[&_pre_code]:p-0",

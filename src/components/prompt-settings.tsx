@@ -43,7 +43,7 @@ export default function PromptSettings({ overrides, onSave, onClose }: {
               <button key={key} aria-pressed={selected === key} onClick={() => setSelected(key)}
                 className={cn("flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-left text-[12px] mobile:shrink-0", selected === key ? "bg-primary/10 font-medium text-primary" : "text-subtle hover:bg-primary/5")}>
                 {PROMPTS[key].label}
-                {draft[key] !== undefined && draft[key] !== PROMPTS[key].text && <span className="text-[9px]" aria-label="수정됨">수정</span>}
+                {draft[key] !== undefined && draft[key] !== PROMPTS[key].text && <span className="text-[11px]" aria-label="수정됨">수정</span>}
               </button>
             ))}
           </nav>
@@ -56,7 +56,7 @@ export default function PromptSettings({ overrides, onSave, onClose }: {
             <textarea id="prompt-editor" aria-describedby="prompt-description prompt-count" value={current}
               onChange={(event) => update(selected, event.target.value)} maxLength={MAX_PROMPT_CHARS} spellCheck={false}
               className="block h-[min(380px,40dvh)] min-h-40 w-full resize-y rounded-lg border border-border bg-background p-3 text-[13px] leading-7 outline-none focus:border-primary focus:ring-1 focus:ring-primary" />
-            <div id="prompt-count" className="mt-2 flex justify-between gap-2 text-[11px] text-subtle">
+            <div id="prompt-count" className="mt-2 flex justify-between gap-2 text-[12px] text-subtle">
               <span>{draft[selected] !== undefined ? "사용자 수정값" : "기본 프롬프트"}</span>
               <span>{current.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}자</span>
             </div>
@@ -68,7 +68,7 @@ export default function PromptSettings({ overrides, onSave, onClose }: {
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
         <button className={secondaryButtonClassName} onClick={() => { setDraft({}); setError(""); }}>전체 기본값 복원</button>
         <div className="flex items-center gap-2">
-          <span className="mr-1 text-[11px] text-subtle">{count}개 항목 수정</span>
+          <span className="mr-1 text-[12px] text-subtle">{count}개 항목 수정</span>
           <button className={secondaryButtonClassName} onClick={onClose}>취소</button>
           <button className={primaryButtonClassName} disabled={!!invalid} onClick={() => {
             try { onSave(draft); }

@@ -61,8 +61,8 @@ export default function LibraryDialog({
           <TabsContent value="local">
             <div
               className={cn(
-                "library-search flex gap-[9px] items-center py-[11px] px-3 text-[#a3a3a3] border border-solid border-[#e0e0e0] rounded-[6px] mb-4.5",
-                "[&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[11px] [&_input]:min-w-0",
+                "library-search flex gap-[9px] items-center py-[11px] px-3 text-muted-foreground border border-solid border-border rounded-[6px] mb-4.5",
+                "[&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[12px] [&_input]:min-w-0",
               )}
             >
               <Search size={17} />
@@ -77,7 +77,7 @@ export default function LibraryDialog({
               className={cn(
                 "upload-zone flex items-center justify-center p-3 w-full border border-solid border-border rounded-[7px] bg-background text-subtle gap-2 mb-4",
                 "[&:hover]:bg-accent",
-                "[&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-[#8e8e8e]",
+                "[&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-muted-foreground",
                 "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
               )}
               title="PDF 파일 선택 · 최대 100MB"
@@ -96,13 +96,13 @@ export default function LibraryDialog({
                   "[&:hover]:bg-accent",
                   "[&_>_span:nth-child(2)]:min-w-0",
                   "[&_strong]:block [&_strong]:text-foreground [&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-ellipsis [&_strong]:overflow-hidden [&_strong]:whitespace-nowrap [&_strong]:max-w-95",
-                  "[&_>_svg]:ml-auto [&_>_svg]:text-[#9f9f9f]",
+                  "[&_>_svg]:ml-auto [&_>_svg]:text-muted-foreground",
                   "mobile:[&_strong]:max-w-[235px]",
                 )}
                 title="Vaswani et al. · 2017 · 예제 논문"
                 onClick={onDemo}
               >
-                <span className="library-file-icon w-7 h-7 grid place-items-center text-[#a0a0a0]">
+                <span className="library-file-icon w-7 h-7 grid place-items-center text-muted-foreground">
                   <FileText size={21} />
                 </span>
                 <span>
@@ -128,14 +128,14 @@ export default function LibraryDialog({
                     "[&:hover]:bg-accent",
                     "[&_>_span:nth-child(2)]:min-w-0",
                     "[&_strong]:block [&_strong]:text-foreground [&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-ellipsis [&_strong]:overflow-hidden [&_strong]:whitespace-nowrap [&_strong]:max-w-95",
-                    "[&_>_svg]:ml-auto [&_>_svg]:text-[#9f9f9f]",
+                    "[&_>_svg]:ml-auto [&_>_svg]:text-muted-foreground",
                     "mobile:[&_strong]:max-w-[235px]",
                   )}
                   key={paper.id}
                   title={`${paper.name} · ${(paper.size / 1024 / 1024).toFixed(1)} MB · ${new Date(paper.updatedAt).toLocaleDateString("ko-KR")}`}
                   onClick={() => onLocal(paper)}
                 >
-                  <span className="library-file-icon w-7 h-7 grid place-items-center text-[#a0a0a0]">
+                  <span className="library-file-icon w-7 h-7 grid place-items-center text-muted-foreground">
                     <FileText size={21} />
                   </span>
                   <span>

@@ -182,14 +182,14 @@ function TranslationPage({
     >
       <header
         className={cn(
-          "page-toolbar border-0 h-10 flex justify-between items-center py-0 px-[17px] bg-white border-b-1 border-solid border-b-[#eeeeee] text-[#a4a4a4] gap-2.5",
+          "page-toolbar border-0 h-10 flex justify-between items-center py-0 px-[17px] bg-white border-b-1 border-solid border-b-[#eeeeee] text-[#6b6e74] gap-2.5",
           "tablet:py-0 tablet:px-2.5",
         )}
       >
         <span
           className={cn(
-            "translation-page-label flex items-center gap-[7px] text-[#727272] text-[10px]",
-            "[&_small]:ml-[7px] [&_small]:text-[8px] [&_small]:text-[#919191]",
+            "translation-page-label flex items-center gap-[7px] text-[#50535a] text-[11px]",
+            "[&_small]:ml-[7px] [&_small]:text-[10px] [&_small]:text-[#6b6e74]",
           )}
         >
           <Languages size={14} />
@@ -200,7 +200,7 @@ function TranslationPage({
             <>
               <span
                 className={cn(
-                  "translation-page-status flex items-center gap-1 whitespace-nowrap text-[#727272] text-[9px] mr-1",
+                  "translation-page-status flex items-center gap-1 whitespace-nowrap text-[#50535a] text-[11px] mr-1",
                   "[&.completed]:text-[#648b78]",
                 )}
                 role="status"
@@ -210,7 +210,7 @@ function TranslationPage({
               </span>
               <Button
                 variant="ghost"
-                className="translation-stop-button h-6 py-0 px-1.5 text-[9px] text-[#727272]"
+                className="translation-stop-button h-6 py-0 px-1.5 text-[11px] text-[#50535a]"
                 onClick={onCancel}
                 aria-label={`${number}페이지 번역 중단`}
               >
@@ -221,7 +221,7 @@ function TranslationPage({
             <>
               <span
                 className={cn(
-                  "translation-page-status flex items-center gap-1 whitespace-nowrap text-[#727272] text-[9px] mr-1",
+                  "translation-page-status flex items-center gap-1 whitespace-nowrap text-[#50535a] text-[11px] mr-1",
                   "[&.completed]:text-[#648b78]",
                   "completed",
                 )}
@@ -239,7 +239,7 @@ function TranslationPage({
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  "translation-tool-button h-6 w-6 rounded-[4px] text-[#727272]",
+                  "translation-tool-button h-6 w-6 rounded-[4px] text-[#50535a]",
                   "[&:hover]:bg-[#f0f1f2] [&:hover]:text-[#303030]",
                 )}
                 onClick={() => onCopy(copyTranslation(text))}
@@ -252,7 +252,7 @@ function TranslationPage({
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  "translation-tool-button h-6 w-6 rounded-[4px] text-[#727272]",
+                  "translation-tool-button h-6 w-6 rounded-[4px] text-[#50535a]",
                   "[&:hover]:bg-[#f0f1f2] [&:hover]:text-[#303030]",
                 )}
                 onClick={() => onTranslate(number, true)}
@@ -268,7 +268,7 @@ function TranslationPage({
             variant="ghost"
             size="icon"
             className={cn(
-              "translation-tool-button h-6 w-6 rounded-[4px] text-[#727272]",
+              "translation-tool-button h-6 w-6 rounded-[4px] text-[#50535a]",
               "[&:hover]:bg-[#f0f1f2] [&:hover]:text-[#303030]",
             )}
             onClick={onClose}
@@ -353,11 +353,11 @@ function TranslationPage({
           ) : (
             <div
               className={cn(
-                "panel-empty text-center pt-[75px] pr-0 pb-7.5 pl-0 text-[#a8a8a8]",
-                "[&_h3]:text-[#898989] [&_h3]:text-[18px] [&_h3]:font-normal [&_h3]:mt-0 [&_h3]:mr-0 [&_h3]:mb-[15px] [&_h3]:ml-0 [&_h3]:tracking-[-0.4px] [&_h3]:leading-[1.65]",
-                "[&_p]:text-[#acacac] [&_p]:text-[10px] [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-[25px] [&_p]:ml-0 [&_p]:leading-[1.9]",
-                "[&_.primary-button]:text-[10px]",
-                "[&_.primary-button_>_span]:text-[8px] [&_.primary-button_>_span]:opacity-60 [&_.primary-button_>_span]:ml-1",
+                "panel-empty text-center pt-[75px] pr-0 pb-7.5 pl-0 text-[#6b6e74]",
+                "[&_h3]:text-[#50535a] [&_h3]:text-[18px] [&_h3]:font-normal [&_h3]:mt-0 [&_h3]:mr-0 [&_h3]:mb-[15px] [&_h3]:ml-0 [&_h3]:tracking-[-0.4px] [&_h3]:leading-[1.65]",
+                "[&_p]:text-[#6b6e74] [&_p]:text-[11px] [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-[25px] [&_p]:ml-0 [&_p]:leading-[1.9]",
+                "[&_.primary-button]:text-[11px]",
+                "[&_.primary-button_>_span]:text-[10px] [&_.primary-button_>_span]:opacity-60 [&_.primary-button_>_span]:ml-1",
                 "mobile:pt-12.5",
               )}
             >
@@ -370,8 +370,8 @@ function TranslationPage({
           {error && (
             <div
               className={cn(
-                "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
-                "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#9a5a44] dark:text-[#e3b3a2] text-[12px] mt-[15px] leading-[1.7]",
+                "[&_button]:text-[#84432f] dark:[&_button]:text-[#f0c9bc] [&_button]:text-[11px] [&_button]:underline [&_button]:shrink-0",
                 "dark:bg-[#392e2b] dark:border-[#584237]",
               )}
               role="alert"
@@ -387,7 +387,7 @@ function TranslationPage({
           )}
         </div>
         <span
-          className="translation-folio absolute bottom-[2.5%] left-[50%] -translate-x-1/2 font-serif text-[calc(12px_*_var(--paper-scale))] text-[#727272] pointer-events-none"
+          className="translation-folio absolute bottom-[2.5%] left-[50%] -translate-x-1/2 font-serif text-[calc(12px_*_var(--paper-scale))] text-[#50535a] pointer-events-none"
           aria-hidden="true"
         >
           {number}
@@ -395,7 +395,7 @@ function TranslationPage({
       </div>
       <footer
         className={cn(
-          "translation-bottom border-0 border-t-1 border-solid border-t-border text-[8px] text-[#a4a4a4] py-[15px] px-4.5 flex gap-[5px] items-center justify-between",
+          "translation-bottom border-0 border-t-1 border-solid border-t-border text-[10px] text-[#6b6e74] py-[15px] px-4.5 flex gap-[5px] items-center justify-between",
           "[&_span]:flex [&_span]:items-center [&_span]:gap-1",
           "[&_button]:flex [&_button]:items-center [&_button]:gap-1",
         )}
@@ -404,7 +404,7 @@ function TranslationPage({
       </footer>
       <div
         className={cn(
-          "translation-width-handle absolute right-0 top-0 bottom-0 w-2.5 grid place-items-center text-[#a3a3a3] cursor-col-resize touch-none select-none z-3 outline-none",
+          "translation-width-handle absolute right-0 top-0 bottom-0 w-2.5 grid place-items-center text-[#85888e] cursor-col-resize touch-none select-none z-3 outline-none",
           "[&:hover]:bg-[#62666e12] [&:hover]:text-[#62666e] [&:hover]:shadow-[inset_-2px_0_#62666e]",
           "[&:focus-visible]:bg-[#62666e12] [&:focus-visible]:text-[#62666e] [&:focus-visible]:shadow-[inset_-2px_0_#62666e]",
         )}

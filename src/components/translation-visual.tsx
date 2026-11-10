@@ -106,12 +106,12 @@ function TranslationVisual({
     >
       <canvas ref={canvasRef} aria-hidden="true" />
       {status === "loading" && (
-        <span className="translation-visual-loading absolute inset-0 grid place-items-center text-[#a3a3a3]">
+        <span className="translation-visual-loading absolute inset-0 grid place-items-center text-[#85888e]">
           <LoaderCircle size={16} className="spin animate-reader-spin" />
         </span>
       )}
       {status === "error" && (
-        <span className="translation-visual-error block text-[#727272] text-center text-[0.9em]">
+        <span className="translation-visual-error block text-[#50535a] text-center text-[0.9em]">
           {figure.label} 원본을 표시할 수 없습니다.
         </span>
       )}

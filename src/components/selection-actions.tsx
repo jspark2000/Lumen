@@ -58,7 +58,7 @@ export default function SelectionActions({
         className={cn(
           "selection-actions flex gap-[3px] w-max p-[5px] border border-solid border-border bg-background text-foreground rounded-[9px] shadow-[0_5px_25px_#0002] z-150",
           "[&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:py-2 [&_button]:px-[11px] [&_button]:text-[12px]",
-          "mobile:[&_button]:text-[11px] mobile:[&_button]:py-[7px] mobile:[&_button]:px-[9px]",
+          "mobile:[&_button]:text-[12px] mobile:[&_button]:py-[7px] mobile:[&_button]:px-[9px]",
         )}
         side="bottom"
         sideOffset={8}

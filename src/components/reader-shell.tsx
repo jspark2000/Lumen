@@ -126,7 +126,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div
       className={cn(
-        "brand flex gap-2 items-center text-[#333333] font-serif text-[30px] font-medium tracking-[-1.6px]",
+        "brand flex gap-2 items-center text-foreground font-serif text-[30px] font-medium tracking-[-1.6px]",
         "[&.compact]:text-[0]",
         "dark:text-[#cacaca]",
         compact && "compact",
@@ -314,7 +314,7 @@ export default function ReaderShell() {
       {notice && (
         <div
           className={cn(
-            "toast fixed left-[50%] bottom-7.5 -translate-x-1/2 flex items-center gap-[9px] py-[13px] px-[17px] bg-[#4a4a4a] text-white z-200 rounded-[8px] shadow-[0_5px_25px_#2a2a2a30] text-[11px]",
+            "toast fixed left-[50%] bottom-7.5 -translate-x-1/2 flex items-center gap-[9px] py-[13px] px-[17px] bg-[#4a4a4a] text-white z-200 rounded-[8px] shadow-[0_5px_25px_#2a2a2a30] text-[12px]",
             "max-w-[calc(100%_-_30px)] leading-[1.7]",
             "[&_>_svg]:text-[#c8c8c8]",
             "[&_button]:flex [&_button]:text-[#bbbbbb] [&_button]:ml-3",
@@ -1223,7 +1223,7 @@ function Workspace({
           <Brand />
           <button
             className={cn(
-              "sidebar-collapse text-[#a7a7a7] w-[25px] h-[25px] grid place-items-center",
+              "sidebar-collapse text-muted-foreground w-[25px] h-[25px] grid place-items-center",
               "[&:hover]:text-primary",
             )}
             onClick={() => setSidebar(false)}
@@ -1234,7 +1234,7 @@ function Workspace({
         </div>
         <button
           className={cn(
-            "back-library flex items-center gap-2 mt-[13px] mr-[23px] mb-7 ml-[23px] text-subtle text-[11px] text-left",
+            "back-library flex items-center gap-2 mt-[13px] mr-[23px] mb-7 ml-[23px] text-subtle text-[12px] text-left",
             "[&:hover]:text-primary",
             "tablet:ml-[17px] tablet:mr-[17px]",
             "short-screen:mt-2.5 short-screen:mb-[21px]",
@@ -1247,7 +1247,7 @@ function Workspace({
           className={cn(
             "sidebar-paper pt-0 pr-[25px] pb-4.5 pl-[25px]",
             "[&_h1]:font-serif [&_h1]:font-medium [&_h1]:text-[23px] [&_h1]:tracking-[-0.7px] [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-[9px] [&_h1]:ml-0 [&_h1]:wrap-anywhere [&_h1]:leading-[1.4]",
-            "[&_p]:text-subtle [&_p]:text-[10px] [&_p]:m-0 [&_p]:overflow-hidden [&_p]:text-ellipsis [&_p]:whitespace-nowrap",
+            "[&_p]:text-subtle [&_p]:text-[11px] [&_p]:m-0 [&_p]:overflow-hidden [&_p]:text-ellipsis [&_p]:whitespace-nowrap",
             "compact-screen:pl-[21px] compact-screen:pr-[21px]",
             "compact-screen:[&_h1]:text-[21px]",
             "tablet:[&_h1]:text-[19px]",
@@ -1257,20 +1257,21 @@ function Workspace({
         >
           <h1 className="line-clamp-5" title={title}>{title}</h1>
           <p>{source.id === demo.id ? "Vaswani et al. · 2017" : source.name}</p>
-          <span className="paper-page-count block mt-2 text-[10px] text-muted-foreground">
+          <span className="paper-page-count block mt-2 text-[11px] text-muted-foreground">
             {pageCount || "—"}페이지
           </span>
         </div>
         <div
           className={cn(
             "left-tabs border-0 flex border-b-1 border-solid border-b-border py-0 px-4 gap-3",
-            "[&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:relative [&_button]:pt-3 [&_button]:pr-0 [&_button]:pb-3.5 [&_button]:pl-0 [&_button]:text-[#959595] [&_button]:text-[11px]",
-            "[&_button.active]:text-primary [&_button.active]:font-[550]",
+            "[&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:relative [&_button]:pt-3 [&_button]:pr-0 [&_button]:pb-3.5 [&_button]:pl-0 [&_button]:text-muted-foreground [&_button]:text-[12px]",
+            "[&_button:hover]:text-foreground",
+            "[&_button.active]:text-foreground [&_button.active]:font-semibold",
             "[&_button.active::after]:[content:'']",
             "[&_button.active::after]:absolute [&_button.active::after]:h-0.5 [&_button.active::after]:bg-primary [&_button.active::after]:bottom-[-1px] [&_button.active::after]:left-0 [&_button.active::after]:right-0",
-            "[&_small]:py-0 [&_small]:px-1 [&_small]:bg-[#ebebeb] [&_small]:text-[#9a9a9a] [&_small]:text-[8px] [&_small]:rounded-[3px]",
+            "[&_small]:py-0 [&_small]:px-1 [&_small]:bg-border [&_small]:text-muted-foreground [&_small]:text-[10px] [&_small]:rounded-[3px]",
             "tablet:gap-[15px] tablet:py-0 tablet:px-[17px]",
-            "tablet:[&_button]:text-[10px]",
+            "tablet:[&_button]:text-[11px]",
             "tablet:[&_small]:hidden",
           )}
         >
@@ -1301,7 +1302,7 @@ function Workspace({
           {leftTab === "outline" ? (
             <>
               {!data ? (
-                <div className="sidebar-loading flex gap-2 items-center p-2.5 text-[10px] text-muted-foreground">
+                <div className="sidebar-loading flex gap-2 items-center p-2.5 text-[11px] text-muted-foreground">
                   <LoaderCircle
                     className="spin animate-reader-spin"
                     size={15}
@@ -1310,7 +1311,7 @@ function Workspace({
                 </div>
               ) : data.outline.length ? (
                 <nav
-                  className="outline flex flex-col gap-[3px]"
+                  className="outline-list flex flex-col gap-[3px]"
                   aria-label="논문 목차"
                 >
                   {data.outline.map((item, i) => {
@@ -1320,14 +1321,14 @@ function Workspace({
                     return (
                       <button
                         className={cn(
-                          "outline-item flex items-center justify-between gap-2 py-2.5 px-3 rounded-[6px] text-left min-h-8.5 text-outline text-[#7d7d7d] relative leading-[1.4]",
+                          "outline-item flex items-center justify-between gap-2 py-2.5 px-3 rounded-[6px] text-left min-h-8.5 text-outline text-subtle relative leading-[1.4]",
                           "[&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap",
-                          "[&_small]:text-[9px] [&_small]:text-[#a3a3a3]",
-                          "[&:hover]:bg-[#ededed]",
-                          "[&.active]:text-primary-text [&.active]:bg-[#eaeaea] [&.active]:font-[550]",
+                          "[&_small]:text-[11px] [&_small]:text-muted-foreground",
+                          "[&:hover]:bg-accent",
+                          "[&.active]:text-foreground [&.active]:bg-accent [&.active]:font-semibold",
                           "[&.active::before]:[content:'']",
                           "[&.active::before]:absolute [&.active::before]:left-0 [&.active::before]:top-[11px] [&.active::before]:bottom-[11px] [&.active::before]:w-0.5 [&.active::before]:bg-primary [&.active::before]:rounded-[2px]",
-                          "[&.subsection]:text-[10px] [&.subsection]:min-h-7.5 [&.subsection]:pt-[7px] [&.subsection]:pb-[7px]",
+                          "[&.subsection]:text-[11px] [&.subsection]:min-h-7.5 [&.subsection]:pt-[7px] [&.subsection]:pb-[7px]",
                           "dark:[&.active]:bg-accent dark:[&.active]:border-border dark:[&.active]:text-foreground",
                           "dark:[&:hover]:bg-accent dark:[&:hover]:border-border",
                           "dark:text-subtle",
@@ -1351,18 +1352,18 @@ function Workspace({
                   })}
                 </nav>
               ) : (
-                <div className="outline flex flex-col gap-[3px]">
+                <div className="outline-list flex flex-col gap-[3px]">
                   {data.pages.map((item) => (
                     <button
                       className={cn(
-                        "outline-item flex items-center justify-between gap-2 py-2.5 px-3 rounded-[6px] text-left min-h-8.5 text-outline text-[#7d7d7d] relative leading-[1.4]",
+                        "outline-item flex items-center justify-between gap-2 py-2.5 px-3 rounded-[6px] text-left min-h-8.5 text-outline text-subtle relative leading-[1.4]",
                         "[&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap",
-                        "[&_small]:text-[9px] [&_small]:text-[#a3a3a3]",
-                        "[&:hover]:bg-[#ededed]",
-                        "[&.active]:text-primary-text [&.active]:bg-[#eaeaea] [&.active]:font-[550]",
+                        "[&_small]:text-[11px] [&_small]:text-muted-foreground",
+                        "[&:hover]:bg-accent",
+                        "[&.active]:text-foreground [&.active]:bg-accent [&.active]:font-semibold",
                         "[&.active::before]:[content:'']",
                         "[&.active::before]:absolute [&.active::before]:left-0 [&.active::before]:top-[11px] [&.active::before]:bottom-[11px] [&.active::before]:w-0.5 [&.active::before]:bg-primary [&.active::before]:rounded-[2px]",
-                        "[&.subsection]:text-[10px] [&.subsection]:min-h-7.5 [&.subsection]:pt-[7px] [&.subsection]:pb-[7px]",
+                        "[&.subsection]:text-[11px] [&.subsection]:min-h-7.5 [&.subsection]:pt-[7px] [&.subsection]:pb-[7px]",
                         "dark:[&.active]:bg-accent dark:[&.active]:border-border dark:[&.active]:text-foreground",
                         "dark:[&:hover]:bg-accent dark:[&:hover]:border-border",
                         "dark:text-subtle",
@@ -1386,8 +1387,8 @@ function Workspace({
                 <div
                   className={cn(
                     "sidebar-empty py-4.5 px-2.5 text-center text-muted-foreground",
-                    "[&_>_svg]:text-[#9e9e9e]",
-                    "[&_p]:text-[11px]",
+                    "[&_>_svg]:text-muted-foreground",
+                    "[&_p]:text-[12px]",
                     "[&_button]:mt-4",
                   )}
                 >
@@ -1438,7 +1439,7 @@ function Workspace({
                         )}
                       </span>
                       <strong>{figure.label}</strong>
-                      <span className="figure-page ml-auto text-[10px] text-muted-foreground">
+                      <span className="figure-page ml-auto text-[11px] text-muted-foreground">
                         p. {figure.page}
                       </span>
                     </button>
@@ -1448,7 +1449,7 @@ function Workspace({
                         .slice(0, 160)}
                     </p>
                     <button
-                      className="figure-explain border-0 w-full flex gap-1.5 items-center border-t-1 border-solid border-t-border pt-[9px] text-primary text-[10px]"
+                      className="figure-explain border-0 w-full flex gap-1.5 items-center border-t-1 border-solid border-t-border pt-[9px] text-primary text-[11px]"
                       onClick={() =>
                         void openVisual(
                           figure.page,
@@ -1481,8 +1482,8 @@ function Workspace({
             className={cn(
               "reading-progress",
               "[&_>_div:first-child]:flex [&_>_div:first-child]:justify-between [&_>_div:first-child]:items-center [&_>_div:first-child]:mb-[9px]",
-              "[&_span]:text-[10px] [&_span]:text-muted-foreground",
-              "[&_strong]:text-[9px] [&_strong]:font-medium [&_strong]:text-primary",
+              "[&_span]:text-[11px] [&_span]:text-muted-foreground",
+              "[&_strong]:text-[11px] [&_strong]:font-medium [&_strong]:text-primary",
             )}
           >
             <div>
@@ -1493,8 +1494,8 @@ function Workspace({
             </div>
             <div
               className={cn(
-                "progress-track w-full bg-[#e6e6e6] h-[3px] rounded-[5px] overflow-hidden",
-                "[&_>_div]:bg-[#969696] [&_>_div]:h-[3px] [&_>_div]:rounded-[5px]",
+                "progress-track w-full bg-border h-[3px] rounded-[5px] overflow-hidden",
+                "[&_>_div]:bg-primary [&_>_div]:h-[3px] [&_>_div]:rounded-[5px]",
                 "[&_>_div]:[transition:width_0.3s]",
               )}
             >
@@ -1507,9 +1508,9 @@ function Workspace({
           </div>
           <button
             className={cn(
-              "upload-button flex items-center gap-2 w-full py-[11px] px-[13px] mt-5 border border-solid border-[#d9d9d9] bg-background rounded-[7px] text-[11px] font-medium text-[#676767] shadow-[0_2px_4px_#1b1b1b03]",
-              "[&:hover]:border-[#a1a1a1] [&:hover]:bg-accent",
-              "[&_kbd]:ml-auto [&_kbd]:text-[#a4a4a4] [&_kbd]:text-[9px] [&_kbd]:font-sans [&_kbd]:font-normal",
+              "upload-button flex items-center gap-2 w-full py-[11px] px-[13px] mt-5 border border-solid border-border bg-background rounded-[7px] text-[12px] font-medium text-subtle shadow-[0_2px_4px_#1b1b1b03]",
+              "[&:hover]:border-primary [&:hover]:bg-accent",
+              "[&_kbd]:ml-auto [&_kbd]:text-muted-foreground [&_kbd]:text-[11px] [&_kbd]:font-sans [&_kbd]:font-normal",
             )}
             onClick={onUpload}
             disabled={uploading}
@@ -1536,8 +1537,8 @@ function Workspace({
         >
           <div
             className={cn(
-              "breadcrumb flex items-center gap-3 min-w-0 text-[#b2b2b2]",
-              "[&_>_button]:flex [&_>_button]:items-center [&_>_button]:gap-[7px] [&_>_button]:text-[#939393] [&_>_button]:text-[11px]",
+              "breadcrumb flex items-center gap-3 min-w-0 text-muted-foreground",
+              "[&_>_button]:flex [&_>_button]:items-center [&_>_button]:gap-[7px] [&_>_button]:text-muted-foreground [&_>_button]:text-[12px]",
               "[&_>_button:hover]:text-primary",
               "compact-screen:gap-[9px]",
               "mobile:[&_>_button_>_span]:hidden",
@@ -1566,7 +1567,7 @@ function Workspace({
             <ChevronRight size={14} />
             <span
               className={cn(
-                "breadcrumb-title text-menu font-medium text-[#545454] overflow-hidden text-ellipsis whitespace-nowrap",
+                "breadcrumb-title text-menu font-medium text-foreground overflow-hidden text-ellipsis whitespace-nowrap",
                 "dark:text-[#acacac]",
                 "mobile:max-w-37.5",
               )}
@@ -1584,12 +1585,12 @@ function Workspace({
           >
             <button
               className={cn(
-                "codex-status flex items-center gap-1.5 text-[9px] py-1.5 px-[9px] border border-solid border-border rounded-[5px] text-[#8b8b8b]",
-                "[&.connected]:text-[#709385] [&.connected]:border-[#e1ece6] [&.connected]:bg-[#f8fbf9]",
-                "[&.disconnected]:text-[#888888]",
+                "codex-status flex items-center gap-1.5 text-[11px] py-1.5 px-[9px] border border-solid border-border rounded-[5px] text-muted-foreground",
+                "[&.connected]:text-[#3d7a60] dark:[&.connected]:text-[#93c4ab] [&.connected]:border-[#e1ece6] [&.connected]:bg-[#f8fbf9]",
+                "[&.disconnected]:text-muted-foreground",
                 "[&:hover]:bg-accent",
                 "dark:[&.connected]:bg-[#29332d] dark:[&.connected]:border-[#37463c]",
-                "mobile:text-[8px] mobile:py-[5px] mobile:px-[7px]",
+                "mobile:text-[10px] mobile:py-[5px] mobile:px-[7px]",
                 "mobile:[&_>_svg]:hidden",
                 status?.authenticated ? "connected" : "disconnected",
               )}
@@ -1643,7 +1644,7 @@ function Workspace({
           >
             <div
               className={cn(
-                "reader-toolbar border-0 h-[49px] bg-[#faf9f7] border-b-1 border-solid border-b-[#e5e5e5] flex items-center justify-between py-0 px-4.5 shrink-0 gap-[9px]",
+                "reader-toolbar border-0 h-[49px] bg-[#faf9f7] border-b-1 border-solid border-b-border flex items-center justify-between py-0 px-4.5 shrink-0 gap-[9px]",
                 "dark:bg-[#282828] dark:border-border",
                 "compact-screen:py-0 compact-screen:px-2.5 compact-screen:gap-0.5",
                 "mobile:py-0 mobile:px-2.5",
@@ -1665,7 +1666,7 @@ function Workspace({
                 </button>
                 <span
                   className={cn(
-                    "toolbar-separator h-3.5 w-[1px] bg-[#e0e0e0] my-0 mx-[7px]",
+                    "toolbar-separator h-3.5 w-[1px] bg-border my-0 mx-[7px]",
                     "compact-screen:my-0 compact-screen:mx-1",
                   )}
                 />
@@ -1679,8 +1680,8 @@ function Workspace({
                 </button>
                 <form
                   className={cn(
-                    "page-control flex gap-1.5 items-center text-[#9e9e9e] text-[10px]",
-                    "[&_input]:w-6.5 [&_input]:h-[23px] [&_input]:bg-white [&_input]:border [&_input]:border-solid [&_input]:border-[#e4e4e4] [&_input]:rounded-[4px] [&_input]:text-center [&_input]:text-[#6d6d6d]",
+                    "page-control flex gap-1.5 items-center text-muted-foreground text-[11px]",
+                    "[&_input]:w-6.5 [&_input]:h-[23px] [&_input]:bg-white [&_input]:border [&_input]:border-solid [&_input]:border-border [&_input]:rounded-[4px] [&_input]:text-center [&_input]:text-subtle",
                     "[&_input]:text-menu [&_input]:py-0 [&_input]:px-0.5",
                     "[&_input:focus]:border-primary",
                     "dark:[&_input]:bg-[#2c2c2c] dark:[&_input]:border-[#3a3a3a]",
@@ -1736,7 +1737,7 @@ function Workspace({
                   <ZoomOut size={16} />
                 </button>
                 <button
-                  className="zoom-value flex items-center gap-[9px] text-menu text-[#838383] p-[5px]"
+                  className="zoom-value flex items-center gap-[9px] text-menu text-muted-foreground p-[5px]"
                   onClick={() => setZoom(1)}
                   title="페이지 너비에 맞춤"
                 >
@@ -1814,7 +1815,7 @@ function Workspace({
                 </button>
                 <span
                   className={cn(
-                    "toolbar-separator h-3.5 w-[1px] bg-[#e0e0e0] my-0 mx-[7px]",
+                    "toolbar-separator h-3.5 w-[1px] bg-border my-0 mx-[7px]",
                     "compact-screen:my-0 compact-screen:mx-1",
                   )}
                 />
@@ -1833,7 +1834,7 @@ function Workspace({
                   "document-search absolute z-35 top-[55px] left-4 right-4 border border-solid border-border bg-background rounded-[8px] shadow-[0_6px_30px_#2a2a2a18] overflow-hidden",
                   "[&_>_div]:flex [&_>_div]:gap-2.5 [&_>_div]:py-2.5 [&_>_div]:px-3 [&_>_div]:items-center [&_>_div]:text-muted-foreground",
                   "[&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:min-w-0 [&_input]:text-[12px]",
-                  "[&_>_div_>_span]:text-[9px]",
+                  "[&_>_div_>_span]:text-[11px]",
                 )}
               >
                 <div>
@@ -1860,10 +1861,10 @@ function Workspace({
                       "search-results border-0 max-h-75 overflow-auto pt-1 pr-2 pb-2 pl-2 border-t-1 border-solid border-t-border",
                       "[&_button]:w-full [&_button]:text-left [&_button]:flex [&_button]:gap-2.5 [&_button]:items-center [&_button]:py-2.5 [&_button]:px-2 [&_button]:rounded-[5px]",
                       "[&_button:hover]:bg-accent",
-                      "[&_strong]:shrink-0 [&_strong]:text-primary [&_strong]:text-[10px]",
-                      "[&_span]:text-subtle [&_span]:text-[11px] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap",
+                      "[&_strong]:shrink-0 [&_strong]:text-primary [&_strong]:text-[11px]",
+                      "[&_span]:text-subtle [&_span]:text-[12px] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap",
                       "[&_svg]:ml-auto [&_svg]:text-muted-foreground",
-                      "[&_p]:text-center [&_p]:text-muted-foreground [&_p]:text-[11px]",
+                      "[&_p]:text-center [&_p]:text-muted-foreground [&_p]:text-[12px]",
                     )}
                   >
                     {searchResults.length ? (
@@ -1923,12 +1924,12 @@ function Workspace({
             />
             <footer
               className={cn(
-                "reader-footer border-0 flex items-center gap-4 h-[29px] shrink-0 bg-[#f9f8f6] border-t-1 border-solid border-t-[#e7e7e7] py-0 px-[21px] text-menu text-[#a4a4a4]",
+                "reader-footer border-0 flex items-center gap-4 h-[29px] shrink-0 bg-[#f9f8f6] border-t-1 border-solid border-t-border py-0 px-[21px] text-menu text-muted-foreground",
                 "[&_>_span:first-child]:flex [&_>_span:first-child]:gap-[5px] [&_>_span:first-child]:items-center",
-                "[&_>_button]:flex [&_>_button]:gap-[5px] [&_>_button]:items-center [&_>_button]:text-[#9c9c9c]",
+                "[&_>_button]:flex [&_>_button]:gap-[5px] [&_>_button]:items-center [&_>_button]:text-muted-foreground",
                 "[&_>_button:hover]:text-primary",
                 "dark:bg-[#282828] dark:border-border",
-                "tablet:[&_>_span:first-child]:text-[7px]",
+                "tablet:[&_>_span:first-child]:text-[10px]",
                 "tablet:py-0 tablet:px-[11px] tablet:gap-[7px]",
                 "mobile:py-0 mobile:px-[13px]",
               )}
@@ -1937,7 +1938,7 @@ function Workspace({
                 <Command size={12} />
                 단축키
               </button>
-              <span className="page-footer-number ml-auto text-[8px]">
+              <span className="page-footer-number ml-auto text-[10px]">
                 {page} of {pageCount || "—"}
               </span>
             </footer>
@@ -1960,11 +1961,12 @@ function Workspace({
               <div
                 className={cn(
                   "right-tabs border-0 flex py-0 px-4 h-13 gap-3 border-b-1 border-solid border-b-border shrink-0 overflow-x-auto [&_button]:shrink-0",
-                  "[&_button]:flex [&_button]:gap-1.5 [&_button]:items-center [&_button]:text-[#a6a6a6] [&_button]:relative [&_button]:text-menu [&_button]:pb-0.5 [&_button]:whitespace-nowrap",
-                  "[&_button.active]:text-primary [&_button.active]:font-[550]",
+                  "[&_button]:flex [&_button]:gap-1.5 [&_button]:items-center [&_button]:text-muted-foreground [&_button]:relative [&_button]:text-menu [&_button]:pb-0.5 [&_button]:whitespace-nowrap",
+                  "[&_button:hover]:text-foreground",
+                  "[&_button.active]:text-foreground [&_button.active]:font-semibold",
                   "[&_button.active::after]:[content:'']",
                   "[&_button.active::after]:absolute [&_button.active::after]:bottom-[-1px] [&_button.active::after]:h-0.5 [&_button.active::after]:bg-primary [&_button.active::after]:left-0 [&_button.active::after]:right-0",
-                  "[&_button_>_span]:text-[8px] [&_button_>_span]:py-[1px] [&_button_>_span]:px-1 [&_button_>_span]:rounded-[3px] [&_button_>_span]:bg-accent",
+                  "[&_button_>_span]:text-[10px] [&_button_>_span]:py-[1px] [&_button_>_span]:px-1 [&_button_>_span]:rounded-[3px] [&_button_>_span]:bg-accent",
                   "[&_.assistant-close]:ml-auto [&_.assistant-close]:self-center [&_.assistant-close]:justify-center [&_.assistant-close]:p-0 [&_.assistant-close]:text-subtle",
                   "compact-screen:gap-3 compact-screen:py-0 compact-screen:px-3",
                   "dark:[&_button]:text-subtle",
@@ -2129,11 +2131,11 @@ function Workspace({
                             }
                             className={cn(
                               "message animate-reader-fade",
-                              "[&.user]:bg-[#f4f4f4] [&.user]:border [&.user]:border-solid [&.user]:border-[#e9e9e9] [&.user]:rounded-[9px] [&.user]:p-[13px]",
-                              "[&.user_.message-meta]:text-[#989898] [&.user_.message-meta]:mb-2",
-                              "[&.user_.markdown]:text-[11px] [&.user_.markdown]:text-[#737373]",
+                              "[&.user]:bg-[#f4f4f4] [&.user]:border [&.user]:border-solid [&.user]:border-border [&.user]:rounded-[9px] [&.user]:p-[13px]",
+                              "[&.user_.message-meta]:text-muted-foreground [&.user_.message-meta]:mb-2",
+                              "[&.user_.markdown]:text-[12px] [&.user_.markdown]:text-subtle",
                               "[&.error]:border [&.error]:border-solid [&.error]:border-[#efddd8] [&.error]:bg-[#fff9f6] [&.error]:p-3 [&.error]:rounded-[7px]",
-                              "[&.error_.markdown]:text-[#a5796b]",
+                              "[&.error_.markdown]:text-[#9a5a44] dark:[&.error_.markdown]:text-[#e3b3a2]",
                               "dark:[&.user]:bg-[#2c2c2c] dark:[&.user]:border-[#3a3a3a]",
                               "dark:[&.error]:bg-[#392e2b] dark:[&.error]:border-[#584237]",
                               message.role,
@@ -2143,9 +2145,9 @@ function Workspace({
                           >
                             <div
                               className={cn(
-                                "message-meta flex items-center gap-1.5 text-primary mb-2.5 text-[10px]",
+                                "message-meta flex items-center gap-1.5 text-primary mb-2.5 text-[11px]",
                                 "[&_strong]:font-[550]",
-                                "[&_>_button]:ml-auto [&_>_button]:text-muted-foreground [&_>_button]:text-[8px] [&_>_button]:border [&_>_button]:border-solid [&_>_button]:border-border [&_>_button]:py-0.5 [&_>_button]:px-[5px]",
+                                "[&_>_button]:ml-auto [&_>_button]:text-muted-foreground [&_>_button]:text-[10px] [&_>_button]:border [&_>_button]:border-solid [&_>_button]:border-border [&_>_button]:py-0.5 [&_>_button]:px-[5px]",
                                 "[&_>_button]:rounded-[4px]",
                               )}
                             >
@@ -2165,7 +2167,7 @@ function Workspace({
                                 </>
                               ) : (
                                 <>
-                                  <span className="user-dot w-[17px] h-[17px] rounded-full bg-[#e2e2e2] grid place-items-center text-[7px] text-[#8f8f8f]">
+                                  <span className="user-dot w-[17px] h-[17px] rounded-full bg-border grid place-items-center text-[10px] text-muted-foreground">
                                     Y
                                   </span>
                                   <strong>나</strong>
@@ -2181,10 +2183,10 @@ function Workspace({
                               <div
                                 className={cn(
                                   "thinking flex items-center gap-[3px] py-[9px] px-0 text-primary",
-                                  "[&_>_span]:w-1 [&_>_span]:h-1 [&_>_span]:rounded-full [&_>_span]:bg-[#a5a5a5] [&_>_span]:animate-reader-pulse",
+                                  "[&_>_span]:w-1 [&_>_span]:h-1 [&_>_span]:rounded-full [&_>_span]:bg-muted-foreground [&_>_span]:animate-reader-pulse",
                                   "[&_>_span:nth-child(2)]:[animation-delay:0.15s]",
                                   "[&_>_span:nth-child(3)]:[animation-delay:0.3s]",
-                                  "[&_small]:ml-[7px] [&_small]:text-[#a0a0a0] [&_small]:text-[9px]",
+                                  "[&_small]:ml-[7px] [&_small]:text-muted-foreground [&_small]:text-[11px]",
                                 )}
                               >
                                 <span />
@@ -2196,8 +2198,8 @@ function Workspace({
                             {message.errorMessage && (
                               <div
                                 className={cn(
-                                  "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
-                                  "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                                  "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#9a5a44] dark:text-[#e3b3a2] text-[12px] mt-[15px] leading-[1.7]",
+                                  "[&_button]:text-[#84432f] dark:[&_button]:text-[#f0c9bc] [&_button]:text-[11px] [&_button]:underline [&_button]:shrink-0",
                                   "dark:bg-[#392e2b] dark:border-[#584237]",
                                 )}
                                 role="alert"
@@ -2214,7 +2216,7 @@ function Workspace({
                               ) && (
                                 <div
                                   className={cn(
-                                    "message-actions flex gap-2.5 pt-[5px] text-[#a9a9a9]",
+                                    "message-actions flex gap-2.5 pt-[5px] text-muted-foreground",
                                     "[&_button:hover]:text-primary",
                                   )}
                                 >
@@ -2246,14 +2248,14 @@ function Workspace({
                   </div>
                   <div
                     className={cn(
-                      "chat-bottom border-0 pt-[17px] pr-[21px] pb-3 pl-[21px] shrink-0 border-t-1 border-solid border-t-[#eeeeee] bg-background",
+                      "chat-bottom border-0 pt-[17px] pr-[21px] pb-3 pl-[21px] shrink-0 border-t-1 border-solid border-t-border bg-background",
                       "dark:bg-background",
                     )}
                   >
                     <form
                       className={cn(
-                        "chat-composer bg-[#fbfbfb] border border-solid border-[#e0e0e0] rounded-[9px] pt-[13px] pr-3 pb-2.5 pl-3 shadow-[0_2px_3px_#20202003]",
-                        "[&:focus-within]:border-[#a6a6a6] [&:focus-within]:shadow-[0_0_0_2px_#bbbbbb1a]",
+                        "chat-composer bg-[#fbfbfb] border border-solid border-border rounded-[9px] pt-[13px] pr-3 pb-2.5 pl-3 shadow-[0_2px_3px_#20202003]",
+                        "[&:focus-within]:border-primary [&:focus-within]:shadow-[0_0_0_2px_#bbbbbb1a]",
                         "[&_textarea]:w-full [&_textarea]:bg-transparent [&_textarea]:resize-none [&_textarea]:min-h-8.5 [&_textarea]:max-h-25 [&_textarea]:border-0 [&_textarea]:text-chat [&_textarea]:p-0 [&_textarea]:leading-[1.7]",
                         "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
                       )}
@@ -2284,7 +2286,7 @@ function Workspace({
                       <div
                         className={cn(
                           "composer-controls flex justify-between items-end mt-[9px] gap-2.5",
-                          "[&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-[5px] [&_>_span]:text-[8px] [&_>_span]:text-[#929292] [&_>_span]:max-w-62.5 [&_>_span]:overflow-hidden",
+                          "[&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-[5px] [&_>_span]:text-[10px] [&_>_span]:text-muted-foreground [&_>_span]:max-w-62.5 [&_>_span]:overflow-hidden",
                         )}
                       >
                         <ModelControls
@@ -2304,10 +2306,10 @@ function Workspace({
                           <button
                             type="button"
                             className={cn(
-                              "send-button h-[27px] w-[27px] bg-[#8f8f8f] text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
+                              "send-button h-[27px] w-[27px] bg-primary text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
                               "[&:hover:not(:disabled)]:bg-primary",
-                              "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-[#bababa]",
-                              "[&.stop]:bg-[#929292]",
+                              "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-primary",
+                              "[&.stop]:bg-primary",
                               "stop",
                             )}
                             onClick={cancel}
@@ -2318,10 +2320,10 @@ function Workspace({
                         ) : (
                           <button
                             className={cn(
-                              "send-button h-[27px] w-[27px] bg-[#8f8f8f] text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
+                              "send-button h-[27px] w-[27px] bg-primary text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
                               "[&:hover:not(:disabled)]:bg-primary",
-                              "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-[#bababa]",
-                              "[&.stop]:bg-[#929292]",
+                              "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-primary",
+                              "[&.stop]:bg-primary",
                             )}
                             type="submit"
                             disabled={!question.trim() || !!busy || !data}
@@ -2339,8 +2341,8 @@ function Workspace({
                 <>
                   <div
                     className={cn(
-                      "notes-toolbar border-0 flex justify-between items-center py-[17px] px-[23px] text-[9px] text-[#9c9c9c] border-b-1 border-solid border-b-border",
-                      "[&_>_button]:flex [&_>_button]:gap-[5px] [&_>_button]:items-center [&_>_button]:text-primary [&_>_button]:text-[9px]",
+                      "notes-toolbar border-0 flex justify-between items-center py-[17px] px-[23px] text-[11px] text-muted-foreground border-b-1 border-solid border-b-border",
+                      "[&_>_button]:flex [&_>_button]:gap-[5px] [&_>_button]:items-center [&_>_button]:text-primary [&_>_button]:text-[11px]",
                     )}
                   >
                     <span>{notes.length}개의 읽기 노트</span>
@@ -2357,11 +2359,11 @@ function Workspace({
                   >
                     <form
                       className={cn(
-                        "note-composer border border-solid border-[#e2e2e2] rounded-[7px] p-3 bg-[#fbfbfb] mb-[19px]",
-                        "[&:focus-within]:border-[#a9a9a9]",
+                        "note-composer border border-solid border-border rounded-[7px] p-3 bg-[#fbfbfb] mb-[19px]",
+                        "[&:focus-within]:border-primary",
                         "[&_textarea]:bg-transparent [&_textarea]:resize-y [&_textarea]:border-0 [&_textarea]:p-0 [&_textarea]:w-full [&_textarea]:text-notes [&_textarea]:min-h-15 [&_textarea]:leading-[1.8]",
                         "[&_>_div]:flex [&_>_div]:justify-between [&_>_div]:items-center [&_>_div]:mt-[9px]",
-                        "[&_>_div_>_span]:text-[8px] [&_>_div_>_span]:text-[#a7a7a7]",
+                        "[&_>_div_>_span]:text-[10px] [&_>_div_>_span]:text-muted-foreground",
                         "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
                       )}
                       onSubmit={(event) => {
@@ -2380,7 +2382,7 @@ function Workspace({
                       <div>
                         <span>p. {page}에 기록</span>
                         <button
-                          className="small-primary flex items-center gap-1 py-1.5 px-2 text-white bg-[#949494] rounded-[4px] text-[9px]"
+                          className="small-primary flex items-center gap-1 py-1.5 px-2 text-white bg-primary rounded-[4px] text-[11px]"
                           disabled={!noteDraft.trim()}
                         >
                           <Plus size={13} />
@@ -2392,19 +2394,19 @@ function Workspace({
                       notes.map((note) => (
                         <article
                           className={cn(
-                            "note-card p-[13px] rounded-[7px] border border-solid border-[#e3e3e3] bg-[#fefcfa] mb-3",
+                            "note-card p-[13px] rounded-[7px] border border-solid border-border bg-[#fefcfa] mb-3",
                             "[&_blockquote]:border-0 [&_blockquote]:mt-0 [&_blockquote]:mr-0 [&_blockquote]:mb-3 [&_blockquote]:ml-0 [&_blockquote]:pl-[9px] [&_blockquote]:border-l-[2px] [&_blockquote]:border-solid",
-                            "[&_blockquote]:border-l-[#cacaca] [&_blockquote]:text-[9px] [&_blockquote]:text-[#a8a8a8] [&_blockquote]:max-h-25 [&_blockquote]:overflow-auto [&_blockquote]:leading-[1.8]",
-                            "[&_.markdown]:text-[11px]",
+                            "[&_blockquote]:border-l-[#cacaca] [&_blockquote]:text-[11px] [&_blockquote]:text-muted-foreground [&_blockquote]:max-h-25 [&_blockquote]:overflow-auto [&_blockquote]:leading-[1.8]",
+                            "[&_.markdown]:text-[12px]",
                             "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
                           )}
                           key={note.id}
                         >
                           <div
                             className={cn(
-                              "note-meta flex items-center text-[8px] text-[#aaaaaa] mb-[11px] gap-[7px]",
-                              "[&_>_button:first-child]:flex [&_>_button:first-child]:items-center [&_>_button:first-child]:gap-[3px] [&_>_button:first-child]:text-[#939393]",
-                              "[&_time]:ml-auto [&_time]:text-[7px]",
+                              "note-meta flex items-center text-[10px] text-muted-foreground mb-[11px] gap-[7px]",
+                              "[&_>_button:first-child]:flex [&_>_button:first-child]:items-center [&_>_button:first-child]:gap-[3px] [&_>_button:first-child]:text-muted-foreground",
+                              "[&_time]:ml-auto [&_time]:text-[10px]",
                             )}
                           >
                             <button onClick={() => goTo(note.page)}>
@@ -2441,8 +2443,8 @@ function Workspace({
                     ) : (
                       <div
                         className={cn(
-                          "notes-empty text-center py-[55px] px-0 text-[#ababab]",
-                          "[&_h3]:text-[14px] [&_h3]:font-normal [&_h3]:text-[#919191] [&_h3]:mt-4 [&_h3]:mr-0 [&_h3]:mb-3 [&_h3]:ml-0",
+                          "notes-empty text-center py-[55px] px-0 text-muted-foreground",
+                          "[&_h3]:text-[14px] [&_h3]:font-normal [&_h3]:text-muted-foreground [&_h3]:mt-4 [&_h3]:mr-0 [&_h3]:mb-3 [&_h3]:ml-0",
                         )}
                       >
                         <h3>아직 노트가 없습니다</h3>
@@ -2492,8 +2494,8 @@ function Workspace({
           >
             <div
               className={cn(
-                "selected-passage border border-solid border-[#e3e3e3] bg-[#f8f8f8] p-4 rounded-[8px]",
-                "[&_blockquote]:font-serif [&_blockquote]:text-explanation [&_blockquote]:text-[#7c7c7c] [&_blockquote]:m-0 [&_blockquote]:max-h-35 [&_blockquote]:overflow-auto [&_blockquote]:leading-[1.85]",
+                "selected-passage border border-solid border-border bg-[#f8f8f8] p-4 rounded-[8px]",
+                "[&_blockquote]:font-serif [&_blockquote]:text-explanation [&_blockquote]:text-subtle [&_blockquote]:m-0 [&_blockquote]:max-h-35 [&_blockquote]:overflow-auto [&_blockquote]:leading-[1.85]",
                 "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
               )}
             >
@@ -2510,7 +2512,7 @@ function Workspace({
             {modal.image && (
               <div
                 className={cn(
-                  "visual-preview mt-4 mr-0 mb-0 ml-0 border border-solid border-[#e3e3e3] bg-[#f4f4f4] rounded-[6px] max-h-42.5 overflow-auto text-center",
+                  "visual-preview mt-4 mr-0 mb-0 ml-0 border border-solid border-border bg-[#f4f4f4] rounded-[6px] max-h-42.5 overflow-auto text-center",
                   "[&_img]:block [&_img]:w-auto [&_img]:h-40 [&_img]:my-0 [&_img]:mx-auto [&_img]:object-contain",
                   "[&.cropped_img]:w-full [&.cropped_img]:h-auto [&.cropped_img]:max-h-62.5 [&.cropped_img]:object-contain",
                   "dark:bg-[#272727] dark:border-border",
@@ -2530,8 +2532,9 @@ function Workspace({
               <div
                 className={cn(
                   "explanation-tabs border-0 flex gap-5 mt-[17px] mr-0 mb-5 ml-0 border-b-1 border-solid border-b-border",
-                  "[&_button]:flex [&_button]:gap-[5px] [&_button]:items-center [&_button]:text-[11px] [&_button]:py-[11px] [&_button]:px-0 [&_button]:text-[#a2a2a2] [&_button]:relative",
-                  "[&_button.active]:text-primary",
+                  "[&_button]:flex [&_button]:gap-[5px] [&_button]:items-center [&_button]:text-[12px] [&_button]:py-[11px] [&_button]:px-0 [&_button]:text-muted-foreground [&_button]:relative",
+                  "[&_button:hover]:text-foreground",
+                  "[&_button.active]:text-foreground [&_button.active]:font-semibold",
                   "[&_button.active::after]:[content:'']",
                   "[&_button.active::after]:absolute [&_button.active::after]:bottom-[-1px] [&_button.active::after]:left-0 [&_button.active::after]:right-0 [&_button.active::after]:h-0.5 [&_button.active::after]:bg-primary",
                 )}
@@ -2578,8 +2581,8 @@ function Workspace({
             {busy?.target === "modal" && (
               <div
                 className={cn(
-                  "modal-thinking flex items-center gap-2 pt-6 pr-0 pb-3 pl-0 text-[11px] text-[#959595]",
-                  "[&_>_button]:ml-auto [&_>_button]:py-1 [&_>_button]:px-[9px] [&_>_button]:border [&_>_button]:border-solid [&_>_button]:border-border [&_>_button]:rounded-[4px] [&_>_button]:text-[9px]",
+                  "modal-thinking flex items-center gap-2 pt-6 pr-0 pb-3 pl-0 text-[12px] text-muted-foreground",
+                  "[&_>_button]:ml-auto [&_>_button]:py-1 [&_>_button]:px-[9px] [&_>_button]:border [&_>_button]:border-solid [&_>_button]:border-border [&_>_button]:rounded-[4px] [&_>_button]:text-[11px]",
                 )}
               >
                 <LoaderCircle size={17} className="spin animate-reader-spin" />
@@ -2607,8 +2610,8 @@ function Workspace({
               modal.intent !== "chat" && (
                 <div
                   className={cn(
-                    "selection-empty text-center py-[27px] px-2.5 text-[#a3a3a3]",
-                    "[&_.primary-button]:text-[11px]",
+                    "selection-empty text-center py-[27px] px-2.5 text-muted-foreground",
+                    "[&_.primary-button]:text-[12px]",
                   )}
                 >
                   <button
@@ -2627,8 +2630,8 @@ function Workspace({
             {modal.error && (
               <div
                 className={cn(
-                  "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
-                  "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                  "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#9a5a44] dark:text-[#e3b3a2] text-[12px] mt-[15px] leading-[1.7]",
+                  "[&_button]:text-[#84432f] dark:[&_button]:text-[#f0c9bc] [&_button]:text-[11px] [&_button]:underline [&_button]:shrink-0",
                   "dark:bg-[#392e2b] dark:border-[#584237]",
                 )}
                 role="alert"
@@ -2654,11 +2657,11 @@ function Workspace({
               <div
                 className={cn(
                   "explanation-tools flex gap-[17px] items-center mb-4",
-                  "[&_button]:flex [&_button]:gap-[5px] [&_button]:items-center [&_button]:text-[#929292] [&_button]:text-[10px]",
+                  "[&_button]:flex [&_button]:gap-[5px] [&_button]:items-center [&_button]:text-muted-foreground [&_button]:text-[11px]",
                   "[&_button:last-child]:ml-auto [&_button:last-child]:text-primary",
                   "[&_button:hover]:text-primary",
                   "mobile:gap-3",
-                  "mobile:[&_button]:text-[8px]",
+                  "mobile:[&_button]:text-[10px]",
                 )}
               >
                 <button
@@ -2702,8 +2705,8 @@ function Workspace({
             )}
             <form
               className={cn(
-                "modal-composer flex gap-[9px] items-center pt-2 pr-2.5 pb-2 pl-3.5 border border-solid border-[#dddddd] bg-[#fbfbfb] rounded-[7px]",
-                "[&:focus-within]:border-[#a1a1a1]",
+                "modal-composer flex gap-[9px] items-center pt-2 pr-2.5 pb-2 pl-3.5 border border-solid border-border bg-[#fbfbfb] rounded-[7px]",
+                "[&:focus-within]:border-primary",
                 "[&_input]:w-full [&_input]:min-w-0 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-explanation [&_input]:py-1 [&_input]:px-0",
                 "dark:bg-[#2c2c2c] dark:border-[#3a3a3a]",
               )}
@@ -2725,10 +2728,10 @@ function Workspace({
               />
               <button
                 className={cn(
-                  "send-button h-[27px] w-[27px] bg-[#8f8f8f] text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
+                  "send-button h-[27px] w-[27px] bg-primary text-white inline-flex items-center justify-center rounded-[6px] shrink-0",
                   "[&:hover:not(:disabled)]:bg-primary",
-                  "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-[#bababa]",
-                  "[&.stop]:bg-[#929292]",
+                  "[&:disabled]:opacity-55.00000000000001 [&:disabled]:bg-primary",
+                  "[&.stop]:bg-primary",
                 )}
                 disabled={!modal.question.trim() || !!busy}
                 aria-label="선택한 내용 질문 보내기"
@@ -2754,8 +2757,8 @@ function Workspace({
                 "[&.connected]:bg-[#f6faf7] [&.connected]:border-[#dfeae2]",
                 "[&_>_div]:flex-1",
                 "[&_strong]:text-[12px] [&_strong]:font-medium",
-                "[&_p]:text-[10px] [&_p]:text-subtle [&_p]:mt-2 [&_p]:mr-0 [&_p]:mb-1 [&_p]:ml-0 [&_p]:leading-[1.7]",
-                "[&_>_button]:text-[9px] [&_>_button]:py-[7px] [&_>_button]:px-[9px] [&_>_button]:shrink-0",
+                "[&_p]:text-[11px] [&_p]:text-subtle [&_p]:mt-2 [&_p]:mr-0 [&_p]:mb-1 [&_p]:ml-0 [&_p]:leading-[1.7]",
+                "[&_>_button]:text-[11px] [&_>_button]:py-[7px] [&_>_button]:px-[9px] [&_>_button]:shrink-0",
                 "dark:[&.connected]:bg-[#29332d] dark:[&.connected]:border-[#37463c]",
                 status?.authenticated && "connected",
               )}
@@ -2786,9 +2789,9 @@ function Workspace({
               <div
                 className={cn(
                   "setup-steps rounded-[7px] p-4 border border-solid border-border mb-[25px]",
-                  "[&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-[13px] [&_p]:ml-0 [&_p]:text-[11px] [&_p]:text-subtle",
-                  "[&_code]:block [&_code]:p-[9px] [&_code]:my-[7px] [&_code]:mx-0 [&_code]:text-primary [&_code]:bg-accent [&_code]:text-[11px] [&_code]:rounded-[5px]",
-                  "[&_>_span]:block [&_>_span]:text-[9px] [&_>_span]:text-muted-foreground [&_>_span]:mt-3",
+                  "[&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-[13px] [&_p]:ml-0 [&_p]:text-[12px] [&_p]:text-subtle",
+                  "[&_code]:block [&_code]:p-[9px] [&_code]:my-[7px] [&_code]:mx-0 [&_code]:text-primary [&_code]:bg-accent [&_code]:text-[12px] [&_code]:rounded-[5px]",
+                  "[&_>_span]:block [&_>_span]:text-[11px] [&_>_span]:text-muted-foreground [&_>_span]:mt-3",
                 )}
               >
                 <p>서버가 실행되는 컴퓨터의 터미널에서 실행하세요.</p>
@@ -2809,7 +2812,7 @@ function Workspace({
                     {preferences.detachedWindows ? "ON" : "OFF"}
                   </button>
                 </div>
-                <p id="detached-windows-description" className="mt-2 text-[11px] leading-relaxed text-subtle">
+                <p id="detached-windows-description" className="mt-2 text-[12px] leading-relaxed text-subtle">
                   AI 도우미와 문장·수식·그림 설명을 별도 macOS 창으로 열어 다른 모니터로 옮길 수 있습니다. 끄면 대화와 입력 내용을 유지한 채 읽기 화면으로 돌아옵니다. 창 위치와 크기는 자동으로 기억합니다.
                 </p>
               </section>
@@ -2836,7 +2839,7 @@ function Workspace({
                     {preferences.pdfHardwareAcceleration ? "ON" : "OFF"}
                   </button>
                 </div>
-                <p id="pdf-hardware-acceleration-description" className="mt-2 text-[11px] leading-relaxed text-subtle">
+                <p id="pdf-hardware-acceleration-description" className="mt-2 text-[12px] leading-relaxed text-subtle">
                   기본값은 OFF입니다. 문서에 따라 성능이 달라질 수 있으며, 변경하면 현재 논문을 다시 불러와 적용합니다.
                 </p>
               </section>
@@ -2870,7 +2873,7 @@ function Workspace({
             </section>
             <section className="my-4 border-t border-border pt-4">
               <h3 className="mb-2 text-[13px] font-medium">답변 프롬프트</h3>
-              <p className="mb-3 text-[11px] leading-relaxed text-subtle">공통 지침과 기능별 기본 프롬프트를 직접 수정할 수 있습니다.</p>
+              <p className="mb-3 text-[12px] leading-relaxed text-subtle">공통 지침과 기능별 기본 프롬프트를 직접 수정할 수 있습니다.</p>
               <button className={secondaryButtonClassName} onClick={() => { setSettings(false); setPromptSettings(true); }}>
                 프롬프트 설정
               </button>
@@ -2889,7 +2892,7 @@ function Workspace({
             />
             <details
               className={cn(
-                "settings-details border-0 pt-4 border-t-1 border-solid border-t-border text-subtle text-[11px]",
+                "settings-details border-0 pt-4 border-t-1 border-solid border-t-border text-subtle text-[12px]",
                 "[&_summary]:cursor-pointer [&_summary]:w-[fit-content]",
                 "[&_summary:focus-visible]:[outline:2px_solid_var(--purple)]",
                 "[&_summary:focus-visible]:outline-offset-[4px] [&_summary:focus-visible]:rounded-[3px]",
@@ -2966,9 +2969,9 @@ function Workspace({
             className={cn(
               "shortcut-list pt-3 pr-[25px] pb-[25px] pl-[25px]",
               "[&_>_div]:border-0 [&_>_div]:flex [&_>_div]:justify-between [&_>_div]:items-center [&_>_div]:border-b-1 [&_>_div]:border-solid [&_>_div]:border-b-border [&_>_div]:py-3.5 [&_>_div]:px-0",
-              "[&_>_div]:text-[11px] [&_>_div]:text-subtle",
+              "[&_>_div]:text-[12px] [&_>_div]:text-subtle",
               "[&_>_div:last-child]:border-b-0",
-              "[&_kbd]:text-[9px] [&_kbd]:bg-accent [&_kbd]:text-[#939393] [&_kbd]:py-1 [&_kbd]:px-[7px] [&_kbd]:rounded-[4px] [&_kbd]:font-sans",
+              "[&_kbd]:text-[11px] [&_kbd]:bg-accent [&_kbd]:text-muted-foreground [&_kbd]:py-1 [&_kbd]:px-[7px] [&_kbd]:rounded-[4px] [&_kbd]:font-sans",
             )}
           >
             <div>
@@ -3009,7 +3012,7 @@ function Workspace({
       {dragging && (
         <div
           className={cn(
-            "drop-overlay fixed inset-0 z-150 grid place-items-center bg-[#f8f8f8ef] backdrop-blur-[6px] border-[4px] border-dashed border-[#b9b9b9] text-[#919191] pointer-events-none",
+            "drop-overlay fixed inset-0 z-150 grid place-items-center bg-[#f8f8f8ef] backdrop-blur-[6px] border-[4px] border-dashed border-[#b9b9b9] text-muted-foreground pointer-events-none",
             "[&_>_div]:text-center",
             "[&_h2]:font-medium [&_h2]:text-[24px] [&_h2]:mt-4 [&_h2]:mr-0 [&_h2]:mb-0 [&_h2]:ml-0",
           )}

@@ -606,7 +606,7 @@ test("preference restoration rejects unsafe colors and clamps every font group",
   assert.equal(restored.fonts.chat, 22);
   assert.equal(restored.fonts.translation, 12);
   assert.equal(restored.fonts.notes, 13);
-  assert.equal(restored.fonts.menu, 11);
+  assert.equal(restored.fonts.menu, 12);
 });
 
 test("reading layout distinguishes real columns from author rows and scan fallbacks", () => {

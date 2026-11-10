@@ -196,8 +196,8 @@ export default function ZoteroLibrary({
     <div className="zotero-library" aria-busy={loading}>
       <div
         className={cn(
-          "library-search flex gap-[9px] items-center py-[11px] px-3 text-[#a3a3a3] border border-solid border-[#e0e0e0] rounded-[6px] mb-4.5",
-          "[&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[11px] [&_input]:min-w-0",
+          "library-search flex gap-[9px] items-center py-[11px] px-3 text-muted-foreground border border-solid border-border rounded-[6px] mb-4.5",
+          "[&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[12px] [&_input]:min-w-0",
         )}
       >
         <Search size={17} />
@@ -217,7 +217,7 @@ export default function ZoteroLibrary({
       </div>
       <div
         className={cn(
-          "zotero-controls flex items-center justify-between gap-3 mb-2.5 text-[11px] text-subtle",
+          "zotero-controls flex items-center justify-between gap-3 mb-2.5 text-[12px] text-subtle",
           "[&_select]:min-w-0 [&_select]:max-w-[calc(100%_-_44px)] [&_select]:py-[7px] [&_select]:px-2.5 [&_select]:border [&_select]:border-solid [&_select]:border-border [&_select]:rounded-[6px]",
           "[&_select]:text-foreground [&_select]:bg-background [&_select]:text-[12px]",
         )}
@@ -276,11 +276,11 @@ export default function ZoteroLibrary({
               aria-label="Zotero 컬렉션"
               className="zotero-collections min-w-0 border-r border-border pr-3 mobile:hidden"
             >
-              <p className="mb-2 text-[10px] font-medium text-subtle">컬렉션</p>
+              <p className="mb-2 text-[11px] font-medium text-subtle">컬렉션</p>
               <div className="max-h-96 overflow-y-auto">
                 <button
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-[5px] px-2 py-2 text-left text-[11px] text-foreground hover:bg-accent",
+                    "flex w-full items-center gap-2 rounded-[5px] px-2 py-2 text-left text-[12px] text-foreground hover:bg-accent",
                     !collection && "bg-accent font-medium",
                   )}
                   aria-pressed={!collection}
@@ -293,7 +293,7 @@ export default function ZoteroLibrary({
                   <button
                     key={value.key}
                     className={cn(
-                      "zotero-collection flex w-full items-center gap-2 rounded-[5px] py-2 pr-2 text-left text-[11px] text-foreground hover:bg-accent",
+                      "zotero-collection flex w-full items-center gap-2 rounded-[5px] py-2 pr-2 text-left text-[12px] text-foreground hover:bg-accent",
                       collection === value.key && "bg-accent font-medium",
                     )}
                     style={{ paddingLeft: 8 + Math.min(value.depth, 6) * 12 }}
@@ -308,13 +308,13 @@ export default function ZoteroLibrary({
                   </button>
                 ))}
                 {!collectionRows.length && (
-                  <p className="px-2 py-3 text-[11px] text-subtle">
+                  <p className="px-2 py-3 text-[12px] text-subtle">
                     컬렉션이 없습니다.
                   </p>
                 )}
               </div>
             </nav>
-            <label className="hidden min-w-0 items-center gap-2 text-[11px] text-subtle mobile:flex">
+            <label className="hidden min-w-0 items-center gap-2 text-[12px] text-subtle mobile:flex">
               <Folder size={15} className="shrink-0" />
               <select
                 className="min-w-0 flex-1 rounded-[6px] border border-border bg-background px-2.5 py-2 text-[12px] text-foreground"
@@ -369,8 +369,8 @@ export default function ZoteroLibrary({
               {openError && (
                 <div
                   className={cn(
-                    "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#b08d7d] text-[11px] mt-[15px] leading-[1.7]",
-                    "[&_button]:text-[#a77767] [&_button]:text-[10px] [&_button]:underline [&_button]:shrink-0",
+                    "inline-error flex items-center gap-3 p-3 bg-[#fbf2ee] border border-solid border-[#efdfd6] rounded-[5px] text-[#9a5a44] dark:text-[#e3b3a2] text-[12px] mt-[15px] leading-[1.7]",
+                    "[&_button]:text-[#84432f] dark:[&_button]:text-[#f0c9bc] [&_button]:text-[11px] [&_button]:underline [&_button]:shrink-0",
                     "dark:bg-[#392e2b] dark:border-[#584237]",
                   )}
                   role="alert"
@@ -396,7 +396,7 @@ export default function ZoteroLibrary({
                     "[&:hover]:bg-accent",
                     "[&_>_span:nth-child(2)]:min-w-0",
                     "[&_strong]:block [&_strong]:text-foreground [&_strong]:text-[12px] [&_strong]:font-medium [&_strong]:text-ellipsis [&_strong]:overflow-hidden [&_strong]:whitespace-nowrap [&_strong]:max-w-95",
-                    "[&_>_svg]:ml-auto [&_>_svg]:text-[#9f9f9f]",
+                    "[&_>_svg]:ml-auto [&_>_svg]:text-muted-foreground",
                     "mobile:[&_strong]:max-w-[235px]",
                     "zotero-paper",
                     "[&:disabled]:opacity-65 [&:disabled]:cursor-wait",
@@ -407,7 +407,7 @@ export default function ZoteroLibrary({
                   disabled={!!opening}
                   onClick={() => void open(pdf)}
                 >
-                  <span className="library-file-icon w-7 h-7 grid place-items-center text-[#a0a0a0]">
+                  <span className="library-file-icon w-7 h-7 grid place-items-center text-muted-foreground">
                     <FileText size={21} />
                   </span>
                   <span>
@@ -426,7 +426,7 @@ export default function ZoteroLibrary({
                 </button>
               ))}
               {(previous.length > 0 || result?.nextStart != null) && (
-                <div className="zotero-pagination flex items-center justify-between gap-3 text-[11px] text-subtle mt-4 mr-0 mb-0 ml-0">
+                <div className="zotero-pagination flex items-center justify-between gap-3 text-[12px] text-subtle mt-4 mr-0 mb-0 ml-0">
                   <Button
                     variant="ghost"
                     size="sm"

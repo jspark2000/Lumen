@@ -82,16 +82,16 @@
     --bg: #f1f2f3;
     --surface: #fff;
     --sidebar: #fafafa;
-    --text: #323232;
-    --muted: #919191;
-    --secondary: #757575;
-    --border: #e9e9e9;
+    --text: #1f2126;
+    --muted: #6b6e75;
+    --secondary: #50535a;
+    --border: #e3e4e7;
     --purple: #62666e;
     --purple-dark: #4b4f57;
     --purple-light: #f0f1f2;
     --purple-text: #62666e;
-    --font-menu: 11px;
-    --font-outline: 11px;
+    --font-menu: 12px;
+    --font-outline: 12px;
     --font-chat: 13px;
     --font-translation: 14px;
     --font-notes: 13px;
@@ -110,10 +110,10 @@
     --bg: #202020;
     --surface: #282828;
     --sidebar: #252525;
-    --text: #d8d8d8;
-    --muted: #7c7c7c;
-    --secondary: #a5a5a5;
-    --border: #353535;
+    --text: #e8e8e8;
+    --muted: #9c9c9c;
+    --secondary: #bdbdbd;
+    --border: #3c3c3c;
     --purple: #a1a1a1;
     --purple-dark: #7f7f7f;
     --purple-light: #333333;
@@ -158,7 +158,7 @@ button {
 }
 button:focus-visible,
 a:focus-visible {
-  @apply [outline:2px_solid_var(--purple)] outline-offset-4 rounded-[5px];
+  @apply [outline:2px_solid_var(--purple)] outline-offset-2 rounded-[5px];
 }
 input:focus,
 textarea:focus {
@@ -166,7 +166,7 @@ textarea:focus {
 }
 input::placeholder,
 textarea::placeholder {
-  @apply text-[#a2a2a2];
+  @apply text-muted-foreground opacity-80;
 }
 svg {
   @apply shrink-0;
@@ -175,10 +175,19 @@ svg {
   @apply bg-[#c1c1c180];
 }
 ::-webkit-scrollbar {
-  @apply size-[5px];
+  @apply size-[8px];
 }
 ::-webkit-scrollbar-thumb {
-  @apply bg-[#d3d3d3] rounded-[10px];
+  @apply bg-[#c9cacd] rounded-[10px] border-2 border-solid border-transparent bg-clip-padding;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-[#a3a5aa];
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  @apply bg-[#4a4a4a];
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  @apply bg-[#666666];
 }
 ::-webkit-scrollbar-track {
   @apply bg-transparent;

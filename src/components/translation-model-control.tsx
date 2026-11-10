@@ -20,10 +20,10 @@ export default function TranslationModelControl({
     <div
       className={cn(
         "translation-model-control grid gap-3 mt-3",
-        "[&_label]:flex [&_label]:flex-col [&_label]:gap-[7px] [&_label]:min-w-0 [&_label]:text-[11px]",
+        "[&_label]:flex [&_label]:flex-col [&_label]:gap-[7px] [&_label]:min-w-0 [&_label]:text-[12px]",
         "[&_label_>_span]:text-subtle",
         "[&_select]:w-full [&_select]:min-w-0 [&_select]:border [&_select]:border-solid [&_select]:border-border [&_select]:rounded-[6px] [&_select]:p-[9px] [&_select]:bg-background [&_select]:text-foreground",
-        "[&_select]:text-[11px]",
+        "[&_select]:text-[12px]",
         "[&_select:focus-visible]:[outline:2px_solid_var(--purple)]",
       )}
     >
@@ -57,8 +57,8 @@ export default function TranslationModelControl({
             id="translation-model-input"
             aria-label="번역 모델 이름 직접 입력"
             className={cn(
-              "settings-input border border-solid border-[#d8d8d8] bg-background p-3 rounded-[6px] w-full text-[11px]",
-              "[&:focus]:border-[#a3a3a3]",
+              "settings-input border border-solid border-border bg-background p-3 rounded-[6px] w-full text-[12px]",
+              "[&:focus]:border-primary",
             )}
             value={model}
             onChange={(event) => onModel(event.target.value)}

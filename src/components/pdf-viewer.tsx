@@ -250,14 +250,14 @@ const PdfPage = memo(function PdfPage({
     >
       <div
         className={cn(
-          "page-toolbar border-0 h-10 flex justify-between items-center py-0 px-[17px] bg-white border-b-1 border-solid border-b-[#eeeeee] text-[#a4a4a4] gap-2.5",
+          "page-toolbar border-0 h-10 flex justify-between items-center py-0 px-[17px] bg-white border-b-1 border-solid border-b-[#eeeeee] text-[#6b6e74] gap-2.5",
           "tablet:py-0 tablet:px-2.5",
         )}
       >
         <span
           className={cn(
-            "page-label text-[8px] tracking-[1.1px] whitespace-nowrap",
-            "[&_strong]:text-[#8b8b8b] [&_strong]:ml-1 [&_strong]:font-medium",
+            "page-label text-[10px] tracking-[1.1px] whitespace-nowrap",
+            "[&_strong]:text-[#50535a] [&_strong]:ml-1 [&_strong]:font-medium",
           )}
         >
           PAGE <strong>{String(number).padStart(2, "0")}</strong>
@@ -267,16 +267,16 @@ const PdfPage = memo(function PdfPage({
             "page-actions flex items-center gap-2 flex-wrap justify-end",
             "tablet:gap-[3px]",
             "[&_button]:text-menu",
-            "mobile:[&_button]:text-[10px]",
+            "mobile:[&_button]:text-[11px]",
           )}
         >
           {data?.figures.map((figure) => (
             <button
               className={cn(
-                "figure-chip flex items-center gap-1 text-[8px] text-[#898989] bg-[#f3f3f3] py-1 px-1.5 rounded-[4px] whitespace-nowrap",
-                "[&_span]:text-[8px]",
+                "figure-chip flex items-center gap-1 text-[10px] text-[#50535a] bg-[#f3f3f3] py-1 px-1.5 rounded-[4px] whitespace-nowrap",
+                "[&_span]:text-[10px]",
                 "[&:hover]:bg-[#e3e3e3]",
-                "tablet:text-[7px] tablet:p-[3px]",
+                "tablet:text-[10px] tablet:p-[3px]",
                 "tablet:[&_span]:hidden",
               )}
               key={figure.id}
@@ -290,7 +290,7 @@ const PdfPage = memo(function PdfPage({
           ))}
           <button
             className={cn(
-              "page-translate flex items-center gap-[5px] text-[#929292] text-[9px] py-[5px] px-[7px] rounded-[4px] whitespace-nowrap",
+              "page-translate flex items-center gap-[5px] text-[#5f6268] text-[11px] py-[5px] px-[7px] rounded-[4px] whitespace-nowrap",
               "[&:hover:not(:disabled)]:text-primary [&:hover:not(:disabled)]:bg-accent",
             )}
             onClick={() => onTranslate(number)}
@@ -344,7 +344,7 @@ const PdfPage = memo(function PdfPage({
             renderTextLayer
             loading={
               <div
-                className="page-placeholder grid place-items-center bg-white text-[#aeaeae] text-[9px] tracking-[1.5px]"
+                className="page-placeholder grid place-items-center bg-white text-[#85888e] text-[11px] tracking-[1.5px]"
                 style={{
                   height: width * (data ? data.height / data.width : 1.294),
                 }}
@@ -353,14 +353,14 @@ const PdfPage = memo(function PdfPage({
               </div>
             }
             error={
-              <div className="page-placeholder grid place-items-center bg-white text-[#aeaeae] text-[9px] tracking-[1.5px]">
+              <div className="page-placeholder grid place-items-center bg-white text-[#85888e] text-[11px] tracking-[1.5px]">
                 이 페이지를 표시할 수 없습니다.
               </div>
             }
           />
         ) : (
           <div
-            className="page-placeholder grid place-items-center bg-white text-[#aeaeae] text-[9px] tracking-[1.5px]"
+            className="page-placeholder grid place-items-center bg-white text-[#85888e] text-[11px] tracking-[1.5px]"
             style={{
               height: width * (data ? data.height / data.width : 1.294),
             }}
@@ -395,7 +395,7 @@ const PdfPage = memo(function PdfPage({
               data-visual-action
               className={cn(
                 "figure-ask-floating absolute top-2 right-2 pointer-events-auto flex items-center gap-1.5 bg-background text-primary border border-solid border-border shadow-[0_4px_16px_#0002] rounded-[7px]",
-                "py-[9px] px-3 text-[11px] whitespace-nowrap",
+                "py-[9px] px-3 text-[12px] whitespace-nowrap",
                 "[&:hover]:bg-accent",
               )}
               size="sm"
@@ -420,7 +420,7 @@ const PdfPage = memo(function PdfPage({
       </div>
       <div
         className={cn(
-          "page-footnote border-0 h-8 bg-white flex justify-between items-center py-0 px-5 border-t-1 border-solid border-t-[#f0f0f0] text-[#b5b5b5] text-[8px]",
+          "page-footnote border-0 h-8 bg-white flex justify-between items-center py-0 px-5 border-t-1 border-solid border-t-[#f0f0f0] text-[#74777d] text-[10px]",
           "[&_>_span:first-child]:font-serif",
         )}
       >
@@ -750,7 +750,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
         }
       >
         {props.regionMode && (
-          <div className="region-banner border-0 sticky top-0 flex justify-center items-center gap-2 text-[11px] text-primary-text p-2.5 bg-[#e7e7e7f5] border-b-1 border-solid border-b-[#d6d6d6] z-20">
+          <div className="region-banner border-0 sticky top-0 flex justify-center items-center gap-2 text-[12px] text-primary-text p-2.5 bg-[#e7e7e7f5] border-b-1 border-solid border-b-[#d6d6d6] z-20">
             <Scan size={15} />
             설명할 그림이나 표의 영역을 드래그하세요
           </div>
