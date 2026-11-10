@@ -10,6 +10,7 @@ export default function ModelControls({
   onModel,
   onReasoning,
   compact = false,
+  provider = "Codex",
 }: {
   model: string;
   reasoning: ReasoningEffort | "";
@@ -17,6 +18,7 @@ export default function ModelControls({
   onModel: (model: string) => void;
   onReasoning: (effort: ReasoningEffort | "") => void;
   compact?: boolean;
+  provider?: string;
 }) {
   const [custom, setCustom] = useState(false);
   const selected = models.find((item) => item.id === model);
@@ -43,9 +45,9 @@ export default function ModelControls({
       )}
     >
       <label>
-        {!compact && <span>Codex 모델</span>}
+        {!compact && <span>{provider} 모델</span>}
         <select
-          aria-label={`${prefix} Codex 모델`}
+          aria-label={`${prefix} ${provider} 모델`}
           value={custom || (model && !selected) ? "__custom__" : model}
           onChange={(event) => {
             if (event.target.value === "__custom__") {
@@ -59,7 +61,7 @@ export default function ModelControls({
               onReasoning("");
           }}
         >
-          <option value="">Codex 기본 모델</option>
+          <option value="">{provider} 기본 모델</option>
           {models.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
@@ -101,7 +103,7 @@ export default function ModelControls({
               if (reasoning && !REASONING_EFFORTS.includes(reasoning))
                 onReasoning("");
             }}
-            placeholder="비워 두면 Codex 기본 모델"
+            placeholder={`비워 두면 ${provider} 기본 모델`}
             maxLength={100}
           />
         </label>

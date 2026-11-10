@@ -83,6 +83,8 @@ import {
   zoteroSourceId,
   type ZoteroPdf,
 } from "@/lib/zotero-types";
+import { loadMendeleySource } from "@/lib/mendeley-client";
+import { readMendeleyReference, mendeleySourceId, type MendeleyReference } from "@/lib/mendeley-types";
 import LibraryDialog from "./library-dialog";
 import Markdown from "./lazy-markdown";
 import { answerMarkdownClassName } from "./markdown-styles";
@@ -99,11 +101,14 @@ import { PROMPT_STORAGE_KEY, readPromptOverrides, requestPrompt, type PromptOver
 import DetachedWindow, { useDetachedWindows } from "./detached-window";
 import AssistantWidthHandle from "./assistant-width-handle";
 import {
+  AI_PROVIDERS,
   DEFAULT_PREFERENCES,
   FONT_GROUPS,
   getAISettings,
   isValidModel,
   readPreferences,
+  translationModelOf,
+  type AIProvider,
   type ReaderPreferences,
 } from "@/lib/preferences";
 
@@ -199,6 +204,24 @@ export default function ReaderShell() {
                   : "Zotero PDF를 다시 열 수 없습니다.",
               );
           });
+    } else if (id?.startsWith("mendeley:")) {
+      const reference = readMendeleyReference(
+        localStorage.getItem("lumen-active-mendeley"),
+      );
+      if (reference && mendeleySourceId(reference) === id)
+        void loadMendeleySource(reference, controller.signal)
+          .then((next) => {
+            if (!controller.signal.aborted && restoreVersion.current === version)
+              setSource(next);
+          })
+          .catch((error) => {
+            if (!controller.signal.aborted && restoreVersion.current === version)
+              toast(
+                error instanceof Error
+                  ? error.message
+                  : "Mendeley PDF를 다시 열 수 없습니다.",
+              );
+          });
     } else if (id && id !== demo.id)
       getPaper(id)
         .then(async (paper) => {
@@ -226,6 +249,20 @@ export default function ReaderShell() {
       localStorage.setItem("lumen-active-paper", next.id);
     } catch {
       toast("브라우저에 최근 Zotero 항목을 저장하지 못했습니다.");
+    }
+    setLibraryOpen(false);
+  };
+  const openMendeley = async (reference: MendeleyReference, signal: AbortSignal) => {
+    const version = ++restoreVersion.current;
+    const next = await loadMendeleySource(reference, signal);
+    signal.throwIfAborted();
+    if (restoreVersion.current !== version) return;
+    setSource(next);
+    try {
+      localStorage.setItem("lumen-active-mendeley", JSON.stringify(reference));
+      localStorage.setItem("lumen-active-paper", next.id);
+    } catch {
+      toast("브라우저에 최근 Mendeley 항목을 저장하지 못했습니다.");
     }
     setLibraryOpen(false);
   };
@@ -344,6 +381,7 @@ export default function ReaderShell() {
             void openPaper(paper).catch(() => toast("이 PDF를 열 수 없습니다."))
           }
           onZotero={openZotero}
+          onMendeley={openMendeley}
         />
       )}
     </>
@@ -418,6 +456,7 @@ function Workspace({
   const [models, setModels] = useState<CodexModel[]>([]);
   const [preferences, setPreferences] =
     useState<ReaderPreferences>(DEFAULT_PREFERENCES);
+  const ai = AI_PROVIDERS[preferences.aiProvider];
   const desktop = useMacDesktop();
   useEffect(() => {
     if (!desktop) return;
@@ -475,42 +514,64 @@ function Workspace({
     [data],
   );
   const equations = useMemo(() => data?.pages.flatMap(item=>item.equations || []) || [], [data]);
+  // Ignore answers for a provider the user has already switched away from.
+  const providerRef = useRef<AIProvider>(preferences.aiProvider);
   const refreshStatus = useCallback(async () => {
+    const provider = providerRef.current;
+    let next: CodexStatus;
     try {
-      const response = await fetch("/api/codex/status", { cache: "no-store" });
+      const response = await fetch(`${AI_PROVIDERS[provider].api}/status`, { cache: "no-store" });
       if (!response.ok) throw new Error();
-      setStatus(await response.json());
+      next = await response.json();
     } catch {
-      setStatus({
+      next = {
         installed: false,
         authenticated: false,
         message: "서버 연결을 확인해 주세요.",
-      });
+      };
     }
+    if (providerRef.current === provider) setStatus(next);
   }, []);
+  useEffect(() => {
+    if (!sessionReady) return;
+    const provider = preferences.aiProvider;
+    providerRef.current = provider;
+    void refreshStatus();
+    void fetch(`${AI_PROVIDERS[provider].api}/models`, { cache: "no-store" })
+      .then((response) => response.json())
+      .then((result) => {
+        if (alive.current && providerRef.current === provider && Array.isArray(result.models))
+          setModels(result.models);
+      })
+      .catch(() => {});
+  }, [preferences.aiProvider, refreshStatus, sessionReady]);
+  const changeProvider = (provider: AIProvider) => {
+    if (provider === preferences.aiProvider) return;
+    providerRef.current = provider;
+    setStatus(null);
+    setModels([]);
+    let saved = "";
+    try {
+      saved = localStorage.getItem(AI_PROVIDERS[provider].modelKey) || "";
+    } catch {}
+    setModel(saved);
+    setPreferences((previous) => ({ ...previous, aiProvider: provider }));
+  };
   useEffect(() => {
     const operationCounter = operation;
     alive.current = true;
     if (window.matchMedia("(max-width: 760px)").matches) setRightOpen(false);
-    void refreshStatus();
-    setModel(localStorage.getItem("lumen-model") || "");
+    let restored = DEFAULT_PREFERENCES;
+    try {
+      restored = readPreferences(
+        JSON.parse(localStorage.getItem("lumen-preferences") || "null"),
+      );
+    } catch {}
+    setPreferences(restored);
+    setModel(localStorage.getItem(AI_PROVIDERS[restored.aiProvider].modelKey) || "");
     try {
       setPromptOverrides(readPromptOverrides(JSON.parse(localStorage.getItem(PROMPT_STORAGE_KEY) || "null")));
     } catch {}
-    try {
-      setPreferences(
-        readPreferences(
-          JSON.parse(localStorage.getItem("lumen-preferences") || "null"),
-        ),
-      );
-    } catch {}
-    void fetch("/api/codex/models", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((result) => {
-        if (alive.current && Array.isArray(result.models))
-          setModels(result.models);
-      })
-      .catch(() => {});
     const isDark = localStorage.getItem("lumen-theme") === "dark";
     setDark(isDark);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
@@ -561,12 +622,13 @@ function Workspace({
       );
     if (sessionReady) {
       try {
-        if (isValidModel(preferences.translationModel))
+        if (isValidModel(translationModelOf(preferences)))
           localStorage.setItem(
             "lumen-preferences",
             JSON.stringify(preferences),
           );
-        if (isValidModel(model)) localStorage.setItem("lumen-model", model);
+        if (isValidModel(model))
+          localStorage.setItem(AI_PROVIDERS[preferences.aiProvider].modelKey, model);
       } catch {
         /* Reading remains available when storage is full or restricted. */
       }
@@ -742,7 +804,7 @@ function Workspace({
           onAnswer(answer);
       }, (message) => {
         if (alive.current && controller.current === current && !current.signal.aborted) setAIStatus(message);
-      });
+      }, ai);
     } finally {
       if (controller.current === current) {
         controller.current = null;
@@ -1605,8 +1667,8 @@ function Workspace({
               {status === null
                 ? "Connecting…"
                 : status.authenticated
-                  ? "Codex connected"
-                  : "Connect Codex"}
+                  ? `${ai.name} connected`
+                  : `Connect ${ai.name}`}
               <ChevronDown size={12} />
             </button>
             <span
@@ -2291,6 +2353,7 @@ function Workspace({
                       >
                         <ModelControls
                           compact
+                          provider={ai.label}
                           model={model}
                           reasoning={preferences.reasoning}
                           models={models}
@@ -2772,7 +2835,7 @@ function Workspace({
               />
               <div>
                 <strong>
-                  {status?.authenticated ? "Codex 연결됨" : "Codex 연결 필요"}
+                  {status?.authenticated ? `${ai.name} 연결됨` : `${ai.name} 연결 필요`}
                 </strong>
                 {!status?.authenticated && (
                   <p role="status">{status?.message || "연결 상태 확인 중…"}</p>
@@ -2795,8 +2858,8 @@ function Workspace({
                 )}
               >
                 <p>서버가 실행되는 컴퓨터의 터미널에서 실행하세요.</p>
-                <code>npm install -g @openai/codex</code>
-                <code>codex login</code>
+                <code>{ai.install}</code>
+                <code>{ai.login}</code>
                 <span>설치 후 개발 서버를 다시 시작하면 연결됩니다.</span>
               </div>
             )}
@@ -2850,8 +2913,24 @@ function Workspace({
                 "[&_h3]:mt-0 [&_h3]:mr-0 [&_h3]:mb-[15px] [&_h3]:ml-0 [&_h3]:text-[13px] [&_h3]:font-[550]",
               )}
             >
-              <h3>Codex 실행 설정</h3>
+              <h3>AI 실행 설정</h3>
+              <label className="ai-provider-control flex flex-col gap-[7px] mb-3 text-[12px] [&_>_span]:text-subtle">
+                <span>AI 제공자</span>
+                <select
+                  aria-label="AI 제공자"
+                  className="w-full border border-solid border-border rounded-[6px] p-[9px] bg-background text-foreground text-[12px] focus-visible:[outline:2px_solid_var(--purple)]"
+                  value={preferences.aiProvider}
+                  onChange={(event) => changeProvider(event.target.value as AIProvider)}
+                >
+                  {(Object.keys(AI_PROVIDERS) as AIProvider[]).map((id) => (
+                    <option key={id} value={id}>
+                      {AI_PROVIDERS[id].name} · 로컬 CLI
+                    </option>
+                  ))}
+                </select>
+              </label>
               <ModelControls
+                provider={ai.label}
                 model={model}
                 reasoning={preferences.reasoning}
                 models={models}
@@ -2861,12 +2940,15 @@ function Workspace({
                 }
               />
               <TranslationModelControl
-                model={preferences.translationModel}
+                provider={ai.label}
+                model={translationModelOf(preferences)}
                 models={models}
                 onModel={(translationModel) =>
                   setPreferences((previous) => ({
                     ...previous,
-                    translationModel,
+                    [previous.aiProvider === "claude"
+                      ? "claudeTranslationModel"
+                      : "translationModel"]: translationModel,
                   }))
                 }
               />
@@ -2899,21 +2981,21 @@ function Workspace({
                 "[&_p]:mt-3 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:leading-[1.8]",
               )}
             >
-              <summary>데이터 및 Codex 연결 안내</summary>
+              <summary>데이터 및 {ai.name} 연결 안내</summary>
               <p>
                 PDF와 읽기 기록은 이 브라우저에 저장됩니다. 질문할 때 논문 본문,
-                대화 맥락, 필요한 페이지 이미지를 Codex에 전달합니다. Codex의 AI
+                대화 맥락, 필요한 페이지 이미지를 {ai.name}에 전달합니다. {ai.name}의 AI
                 추론은 연결된 모델 제공자에서 실행됩니다.
               </p>
               <p>
                 모델·reasoning 설정은 채팅창과 동기화되며 다음 요청부터
-                적용됩니다. 모델 목록은 로컬 Codex 캐시 기준이며 접근 권한은
+                적용됩니다. 모델 목록은 로컬 {ai.name} 기준이며 접근 권한은
                 계정에 따라 다릅니다. 병렬 에이전트를 사용하는 Ultra는 제공하지
                 않습니다.
               </p>
               <p>
                 번역 모델은 페이지와 선택 문장 번역에만 적용됩니다. 별도 모델을
-                선택하면 로컬 Codex에 설정된 기본 reasoning을 사용합니다. 저장된
+                선택하면 로컬 {ai.name}에 설정된 기본 reasoning을 사용합니다. 저장된
                 번역은 유지되며 다시 번역할 때 새 모델이 적용됩니다.
               </p>
               <p>PDF 원문 크기는 뷰어의 확대·축소로 조절합니다.</p>
@@ -2931,11 +3013,11 @@ function Workspace({
                   toast("올바른 모델 이름을 입력해 주세요.");
                   return;
                 }
-                if (!isValidModel(preferences.translationModel)) {
+                if (!isValidModel(translationModelOf(preferences))) {
                   toast("올바른 번역 모델 이름을 입력해 주세요.");
                   return;
                 }
-                localStorage.setItem("lumen-model", model);
+                localStorage.setItem(ai.modelKey, model);
                 setSettings(false);
                 toast("설정을 저장했습니다.");
               }}

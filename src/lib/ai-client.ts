@@ -6,8 +6,9 @@ export async function askCodex(
   signal: AbortSignal,
   onAnswer: (answer: string) => void,
   onStatus?: (message: string) => void,
+  provider: { name: string; api: string } = { name: "Codex", api: "/api/codex" },
 ): Promise<string> {
-  const response = await fetch("/api/codex", {
+  const response = await fetch(provider.api, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -17,7 +18,7 @@ export async function askCodex(
     const error = await response.json().catch(() => ({}));
     throw new Error(error.error || `요청에 실패했습니다 (${response.status}).`);
   }
-  if (!response.body) throw new Error("Codex 응답을 읽을 수 없습니다.");
+  if (!response.body) throw new Error(`${provider.name} 응답을 읽을 수 없습니다.`);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -73,8 +74,8 @@ export async function askCodex(
     }
     if (buffer.trim()) process(buffer);
     if (!completed)
-      throw new Error("Codex 연결이 중단되었습니다. 다시 시도해 주세요.");
-    if (!answer) throw new Error("Codex가 답변을 반환하지 않았습니다.");
+      throw new Error(`${provider.name} 연결이 중단되었습니다. 다시 시도해 주세요.`);
+    if (!answer) throw new Error(`${provider.name}가 답변을 반환하지 않았습니다.`);
     return answer;
   } finally {
     flush();

@@ -11,8 +11,10 @@ import {
 } from "lucide-react";
 import type { PaperMetadata } from "@/lib/types";
 import type { ZoteroPdf } from "@/lib/zotero-types";
+import type { MendeleyReference } from "@/lib/mendeley-types";
 import Modal from "./modal";
 import ZoteroLibrary from "./zotero-library";
+import MendeleyLibrary from "./mendeley-library";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 export default function LibraryDialog({
@@ -23,6 +25,7 @@ export default function LibraryDialog({
   onDemo,
   onLocal,
   onZotero,
+  onMendeley,
 }: {
   papers: PaperMetadata[];
   activeId: string;
@@ -31,6 +34,7 @@ export default function LibraryDialog({
   onDemo: () => void;
   onLocal: (paper: PaperMetadata) => void;
   onZotero: (pdf: ZoteroPdf, signal: AbortSignal) => Promise<void>;
+  onMendeley: (document: MendeleyReference, signal: AbortSignal) => Promise<void>;
 }) {
   const [search, setSearch] = useState("");
   const [source, setSource] = useState("local");
@@ -38,7 +42,7 @@ export default function LibraryDialog({
     <Modal
       title="라이브러리"
       onClose={onClose}
-      className={cn("library-modal", source === "zotero" ? "w-180" : "w-142.5")}
+      className={cn("library-modal", source === "local" ? "w-142.5" : "w-180")}
       icon={<Library size={22} />}
     >
       <div className="library-body p-[23px] overflow-auto">
@@ -57,6 +61,7 @@ export default function LibraryDialog({
           >
             <TabsTrigger value="local">로컬</TabsTrigger>
             <TabsTrigger value="zotero">Zotero</TabsTrigger>
+            <TabsTrigger value="mendeley">Mendeley</TabsTrigger>
           </TabsList>
           <TabsContent value="local">
             <div
@@ -151,6 +156,9 @@ export default function LibraryDialog({
           </TabsContent>
           <TabsContent value="zotero">
             <ZoteroLibrary activeId={activeId} onOpen={onZotero} />
+          </TabsContent>
+          <TabsContent value="mendeley">
+            <MendeleyLibrary activeId={activeId} onOpen={onMendeley} />
           </TabsContent>
         </Tabs>
       </div>

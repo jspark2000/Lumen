@@ -8,15 +8,24 @@ export const FONT_GROUPS = [
   { id: "explanation", label: "설명 창", min: 11, max: 22 },
 ] as const;
 export type FontGroup = (typeof FONT_GROUPS)[number]["id"];
+export const AI_PROVIDERS = {
+  codex: { name: "Codex", label: "Codex", cli: "codex", api: "/api/codex", install: "npm install -g @openai/codex", login: "codex login", modelKey: "lumen-model" },
+  claude: { name: "Claude Code", label: "Claude", cli: "claude", api: "/api/claude", install: "npm install -g @anthropic-ai/claude-code", login: "claude auth login", modelKey: "lumen-model-claude" },
+} as const;
+export type AIProvider = keyof typeof AI_PROVIDERS;
 export type ReaderPreferences = {
+  aiProvider: AIProvider;
   accent: string;
   fonts: Record<FontGroup, number>;
   reasoning: ReasoningEffort | "";
   translationModel: string;
+  // Kept apart so switching providers never sends one provider's model to the other.
+  claudeTranslationModel: string;
   pdfHardwareAcceleration: boolean;
   detachedWindows: boolean;
 };
 export const DEFAULT_PREFERENCES: ReaderPreferences = {
+  aiProvider: "codex",
   accent: "#62666e",
   fonts: {
     menu: 12,
@@ -28,6 +37,7 @@ export const DEFAULT_PREFERENCES: ReaderPreferences = {
   },
   reasoning: "",
   translationModel: "",
+  claudeTranslationModel: "",
   pdfHardwareAcceleration: false,
   detachedWindows: false,
 };
@@ -47,6 +57,11 @@ export function isValidModel(model: unknown): model is string {
     (model === "" || /^[a-zA-Z0-9._:/-]{1,100}$/.test(model))
   );
 }
+export function translationModelOf(preferences: ReaderPreferences) {
+  return preferences.aiProvider === "claude"
+    ? preferences.claudeTranslationModel
+    : preferences.translationModel;
+}
 export function getAISettings(
   model: string,
   preferences: ReaderPreferences,
@@ -54,8 +69,8 @@ export function getAISettings(
 ): Pick<AIRequest, "model" | "reasoning"> {
   // An independent translation model uses its own configured default effort,
   // never the chat model's potentially incompatible reasoning override.
-  if (translation && preferences.translationModel)
-    return { model: preferences.translationModel };
+  const translationModel = translationModelOf(preferences);
+  if (translation && translationModel) return { model: translationModel };
   return {
     ...(model ? { model } : {}),
     ...(preferences.reasoning ? { reasoning: preferences.reasoning } : {}),
@@ -74,6 +89,10 @@ export function readPreferences(value: unknown): ReaderPreferences {
     result.reasoning = saved.reasoning;
   if (isValidModel(saved.translationModel))
     result.translationModel = saved.translationModel;
+  if (isValidModel(saved.claudeTranslationModel))
+    result.claudeTranslationModel = saved.claudeTranslationModel;
+  if (saved.aiProvider === "claude" || saved.aiProvider === "codex")
+    result.aiProvider = saved.aiProvider;
   if (typeof saved.pdfHardwareAcceleration === "boolean")
     result.pdfHardwareAcceleration = saved.pdfHardwareAcceleration;
   if (typeof saved.detachedWindows === "boolean")

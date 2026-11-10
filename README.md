@@ -1,6 +1,6 @@
 # Lumen
 
-논문 PDF를 읽으며 질문, 설명, 한국어 번역, 노트를 함께 사용할 수 있는 로컬 리더입니다. Next.js 기반 브라우저 버전과 Apple Silicon 전용 macOS 앱을 제공합니다. AI 기능은 같은 컴퓨터에 설치된 Codex CLI와 연결합니다.
+논문 PDF를 읽으며 질문, 설명, 한국어 번역, 노트를 함께 사용할 수 있는 로컬 리더입니다. Next.js 기반 브라우저 버전과 Apple Silicon 전용 macOS 앱을 제공합니다. AI 기능은 같은 컴퓨터에 설치된 Codex CLI 또는 Claude Code CLI와 연결합니다.
 
 ## 주요 기능
 
@@ -10,6 +10,8 @@
 - 논문 맥락을 사용하는 AI 채팅, 실시간 응답과 요청 중단
 - 답변과 직접 작성한 노트 저장, Markdown 내보내기
 - Zotero 개인·그룹 라이브러리와 컬렉션별 논문 조회
+- Mendeley 서지 목록·폴더 조회와 첨부 PDF 열기
+- AI 제공자 선택: 로컬 Codex 또는 로컬 Claude Code
 - 라이트·다크 테마, 강조 색상·글자 크기·모델 설정, 모바일 화면
 
 ## 브라우저에서 실행
@@ -94,6 +96,30 @@ macOS 앱의 **설정 → PDF 렌더링 → PDF 하드웨어 가속**에서 PDF.
 연동은 `127.0.0.1:23119`의 로컬 API를 통한 **읽기 전용**입니다. 별도 API 키나 Connector 플러그인은 필요하지 않으며, Lumen의 노트와 답변은 Zotero로 전송하지 않습니다.
 
 로컬에 내려받았거나 연결된 PDF만 열 수 있습니다. 클라우드에만 있는 첨부 파일은 Zotero에서 먼저 내려받으세요. PDF는 Lumen에 복제하지 않고 원본을 참조하며 크기 제한은 100MB입니다. Lumen 서버와 Zotero는 같은 파일 시스템에 접근할 수 있어야 합니다.
+
+## Mendeley 연동
+
+Mendeley는 Zotero와 달리 로컬 API가 없어 Mendeley 계정에 로그인(OAuth)해 서지 목록을 읽어 옵니다.
+
+1. [dev.mendeley.com → My Apps](https://dev.mendeley.com/myapps.html)에서 애플리케이션을 등록합니다. Redirect URL에는 Lumen의 **내 라이브러리 → Mendeley**에 표시되는 주소를 그대로 입력합니다(브라우저 버전 기본값 `http://127.0.0.1:3000/api/mendeley/callback`, macOS 앱 `http://127.0.0.1:43119/api/mendeley/callback`).
+2. 발급된 애플리케이션 ID와 Secret을 같은 화면에 입력하거나, `.env.local`에 `MENDELEY_CLIENT_ID`·`MENDELEY_CLIENT_SECRET`으로 설정합니다.
+3. **Mendeley 로그인**을 눌러 접근을 허용합니다.
+
+제목·저자·연도·학술지로 검색하고 폴더별로 볼 수 있으며, PDF가 첨부된 서지는 눌러서 바로 엽니다. 연동은 **읽기 전용**이고 Lumen의 노트와 답변은 Mendeley로 전송하지 않습니다. Mendeley가 제공하는 권한 범위가 `all` 하나뿐이라 로그인 화면에는 전체 접근으로 표시되지만 Lumen은 조회 요청만 보냅니다.
+
+ID·Secret과 로그인 토큰은 서버가 실행되는 컴퓨터의 `~/.lumen/mendeley.json`(소유자만 읽기 가능, `LUMEN_DATA_DIR`로 위치 변경)에 저장하며 브라우저로 보내지 않습니다. 서지 목록은 최근 수정한 5,000건까지 불러와 2분간 메모리에 보관하고 새로고침으로 갱신합니다. PDF는 열 때마다 Mendeley에서 내려받으며 크기 제한은 100MB입니다.
+
+## Claude Code 설정
+
+**설정 → AI 실행 설정 → AI 제공자**에서 `Claude Code`를 선택하면 Codex 대신 로컬 Claude Code CLI로 요청을 처리합니다. Claude Code를 설치하고 `claude auth login`으로 로그인해 두면 별도 API 키가 필요하지 않습니다.
+
+| 변수 | 용도 |
+| --- | --- |
+| `CLAUDE_BIN` | 서버 PATH에서 `claude`를 찾지 못할 때 실행 파일의 절대 경로 지정 |
+| `CLAUDE_MODEL` | 기본 모델 지정. 비어 있으면 Claude Code 기본값 사용 |
+| `CLAUDE_TIMEOUT_MS` | 요청 제한 시간. 기본값 `180000`ms |
+
+요청마다 빈 임시 폴더에서 `claude -p`를 실행하며 모든 도구·MCP 서버·사용자/프로젝트 설정·슬래시 명령·세션 저장을 끕니다. 모델은 `fable`·`opus`·`sonnet`·`haiku` 별칭이나 직접 입력한 모델 이름을 사용하고, 모델과 번역 모델 선택은 제공자별로 따로 저장합니다. Codex와 달리 모델이 추가 검색 도구를 호출하지 않으므로, 일반 채팅에서는 서버가 질문으로 논문을 한 번 더 검색해 근거를 덧붙여 전달합니다. **AI 요청에 사용되는 본문·대화·이미지는 Anthropic에 전달됩니다.**
 
 ## Codex 설정
 

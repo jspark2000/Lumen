@@ -8,10 +8,12 @@ export default function TranslationModelControl({
   model,
   models,
   onModel,
+  provider = "Codex",
 }: {
   model: string;
   models: CodexModel[];
   onModel: (model: string) => void;
+  provider?: string;
 }) {
   const [custom, setCustom] = useState(false);
   const selected = models.some((item) => item.id === model);
@@ -30,7 +32,7 @@ export default function TranslationModelControl({
       <label>
         <span>번역 모델</span>
         <select
-          aria-label="번역 Codex 모델"
+          aria-label={`번역 ${provider} 모델`}
           value={showCustom ? "__custom__" : model}
           onChange={(event) => {
             if (event.target.value === "__custom__") {

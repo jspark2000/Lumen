@@ -1,6 +1,6 @@
 export function guardLocalRequest(
   request: Request,
-  service: "Codex" | "Zotero" = "Codex",
+  service: "Codex" | "Claude Code" | "Zotero" | "Mendeley" = "Codex",
 ): Response | null {
   const host = request.headers.get("host") || new URL(request.url).host;
   let hostname: string;
