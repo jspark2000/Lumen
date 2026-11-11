@@ -73,7 +73,10 @@ test("Claude Code status exposes only the login flag, and models are aliases", a
   assert.equal(result.authenticated, true);
   assert.ok(!JSON.stringify(result).includes("secret@example.com"));
   const list = await (await models(new Request("http://127.0.0.1:3000/api/claude/models", { headers: local }))).json();
-  assert.deepEqual(list.models.map((model: { id: string }) => model.id), ["fable", "opus", "sonnet", "haiku"]);
+  assert.deepEqual(list.models.map((model: { id: string }) => model.id), [
+    "fable", "opus", "sonnet", "haiku",
+    "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
+  ]);
 });
 
 test("provider preference restores safely and keeps translation models apart", () => {
