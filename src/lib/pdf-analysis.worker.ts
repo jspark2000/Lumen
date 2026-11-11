@@ -13,7 +13,7 @@ scope.onmessage = ({ data }) => {
       ? analysis.page(data.input)
       : data.type === "visuals"
         ? analysis.visuals(data.number, data.geometry)
-        : analysis.finish();
+        : data.type === "preview" ? analysis.getPage(data.number).data : analysis.finish();
     scope.postMessage({ id: data.id, result });
   } catch (error) {
     scope.postMessage({

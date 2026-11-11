@@ -1,3 +1,5 @@
+import { requestTiming } from "@/lib/ai-metrics";
+import { inputBudget, providerBudget } from "@/lib/ai-budget";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -37,11 +39,16 @@ type RpcMessage = {
 };
 
 export async function POST(request: Request) {
+  const timing = requestTiming(request);
   const rejected = guardLocalRequest(request);
   if (rejected) return rejected;
-  const prepared = await prepareAIRequest(request);
-  if (prepared instanceof Response) return prepared;
-  const { input, retrieval, imageBuffer, imageExtension } = prepared;
+  const prepared = await prepareAIRequest(request, timing);
+  if (prepared instanceof Response) {
+    console.info("[Lumen AI result]", JSON.stringify({ ...timing.snapshot(), provider: "codex", success: false, status: prepared.status }));
+    return prepared;
+  }
+  timing.mark("preparedMs");
+  const { input, retrieval, imageBuffer, imageExtension, documentId, cacheHit } = prepared;
   if (state.lumenCodexShuttingDown)
     return Response.json({ error: "앱이 종료 중입니다." }, { status: 503 });
   if ((state.lumenCodexRequests || 0) >= 2)
@@ -49,13 +56,20 @@ export async function POST(request: Request) {
       { error: "진행 중인 요청이 있습니다. 잠시 후 다시 시도해 주세요." },
       { status: 429 },
     );
-  const prompt = buildPrompt(input);
-  const startedAt = performance.now();
+  const prompt = buildPrompt(input, Boolean(retrieval), false);
+  const instructions = retrieval ? retrievalInstructions : assistantInstructions;
+  const budget = inputBudget(prompt, instructions, retrieval ? JSON.stringify(paperEvidenceTool) : "", Boolean(imageBuffer),
+    providerBudget("codex", input.model || process.env.CODEX_MODEL));
+  if (!budget.fits) return Response.json({ error: "모델 입력 한도를 초과할 것으로 예상됩니다. 더 큰 입력 한도를 설정하거나 질문 범위를 줄여 주세요.", code: "INPUT_BUDGET_EXCEEDED", budget }, { status: 413 });
+  timing.mark("promptReadyMs");
   let usage: NonNullable<RpcMessage["params"]>["tokenUsage"];
   let resolvedModel = input.model || process.env.CODEX_MODEL;
   let toolAttempts = 0;
   console.info("[Lumen AI input]", JSON.stringify({
+    requestId: timing.requestId,
+    provider: "codex",
     mode: input.mode,
+    budget, cacheHit,
     promptChars: prompt.length,
     estimatedTextTokens: estimateTextTokens(prompt),
     pageChars: input.pageText.length,
@@ -117,14 +131,15 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     start(controller) {
-      const send = (event: object) => {
+      const send = (event: { type?: string; [key: string]: unknown }) => {
+        if (event.type === "delta" || event.type === "answer") timing.mark("firstAnswerMs");
         if (!finished)
           controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
       };
       const finish = async (error?: string) => {
         if (finished) return;
-        const metrics = { mode: input.mode, model: resolvedModel, retrieval: retrieval?.stats(), elapsedMs: Math.round(performance.now() - startedAt),
-          usage: usage?.total, success: !error };
+        const metrics = { provider: "codex", mode: input.mode, model: resolvedModel, retrieval: retrieval?.stats(), ...timing.snapshot(), cacheHit, budget,
+          usage: usage?.total, success: !error, cancelled: request.signal.aborted };
         console.info("[Lumen AI result]", JSON.stringify(metrics));
         send({ type: "metrics", ...metrics });
         if (error) send({ type: "error", message: error });
@@ -136,6 +151,7 @@ export async function POST(request: Request) {
       };
       shutdownHandler = async () => {
         if (!finished) {
+          console.info("[Lumen AI result]", JSON.stringify({ ...timing.snapshot(), provider: "codex", mode: input.mode, success: false, cancelled: true, shutdown: true }));
           finished = true;
           stopProcess();
           try { controller.close(); } catch { /* The renderer may already be gone. */ }
@@ -143,6 +159,7 @@ export async function POST(request: Request) {
         await cleanup();
       };
       (state.lumenCodexShutdownHandlers ??= new Set()).add(shutdownHandler);
+      if (documentId) send({ type: "document", id: documentId });
       const args = [
         "app-server",
         "--listen",
@@ -187,6 +204,7 @@ export async function POST(request: Request) {
           stdio: ["pipe", "pipe", "pipe"],
         },
       );
+      timing.mark("spawnedMs");
       let buffer = "";
       let answer = "";
       let stderr = "";
@@ -256,6 +274,7 @@ export async function POST(request: Request) {
             return;
           }
           if (event.id === 1 && stage === "initialize") {
+            timing.mark("initializedMs");
             stage = "thread";
             rpc({ method: "initialized", params: {} });
             rpc({
@@ -419,6 +438,7 @@ export async function POST(request: Request) {
     },
     async cancel() {
       if (finished) return;
+      console.info("[Lumen AI result]", JSON.stringify({ ...timing.snapshot(), provider: "codex", mode: input.mode, success: false, cancelled: true }));
       finished = true;
       stopProcess();
       await cleanup();

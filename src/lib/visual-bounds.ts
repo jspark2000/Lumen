@@ -444,11 +444,22 @@ export function detectVisualBounds(
     // Axis titles, legends and table cells are PDF text, not drawing operators.
     // Expand to nearby short text; never to body paragraphs or caption text.
     const drawingExtent = box;
+    // A neighboring prose column can contain short headings, citations and
+    // equation fragments that are not prose on their own. Use its repeated
+    // body lines as a boundary so those fragments cannot widen a figure crop.
+    const beside = prose.filter((p) => overlapY(p, drawingExtent) > 0);
+    const leftProse = beside.filter((p) => p.right <= drawingExtent.left);
+    const rightProse = beside.filter((p) => p.left >= drawingExtent.right);
+    const textLeft = !table && leftProse.length >= 2
+      ? Math.max(...leftProse.map((p) => p.right)) : 0;
+    const textRight = !table && rightProse.length >= 2
+      ? Math.min(...rightProse.map((p) => p.left)) : viewport.width;
     const orderedText = [...text].sort((a, b) =>
       direction === "before" ? b.bottom - a.bottom : a.top - b.top,
     );
     for (let pass = 0; pass < 2; pass++) {
       for (const t of orderedText) {
+        if (t.left < textLeft - 2 || t.right > textRight + 2) continue;
         if (
           table &&
           (t.left < drawingExtent.left - 22 ||

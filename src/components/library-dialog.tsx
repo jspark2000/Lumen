@@ -13,8 +13,9 @@ import type { PaperMetadata } from "@/lib/types";
 import type { ZoteroPdf } from "@/lib/zotero-types";
 import type { MendeleyReference } from "@/lib/mendeley-types";
 import Modal from "./modal";
-import ZoteroLibrary from "./zotero-library";
-import MendeleyLibrary from "./mendeley-library";
+import dynamic from "next/dynamic";
+const ZoteroLibrary = dynamic(() => import("./zotero-library"));
+const MendeleyLibrary = dynamic(() => import("./mendeley-library"));
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 export default function LibraryDialog({

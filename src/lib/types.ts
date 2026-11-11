@@ -37,6 +37,7 @@ export type PageData = {
 };
 export type PaperData = {
   title: string;
+  complete?: boolean;
   pages: PageData[];
   outline: OutlineItem[];
 };
@@ -54,6 +55,7 @@ export type Message = {
   page: number;
   error?: boolean;
   errorMessage?: string;
+  incomplete?: boolean;
 };
 export type Note = {
   id: string;
@@ -78,6 +80,7 @@ export type AIRequest = {
   pageText: string;
   context: string;
   // Passed only to the localhost server; never embedded in the model prompt.
+  retrievalDocumentId?: string;
   retrievalSource?: { pages: { number: number; text: string }[]; outline: OutlineItem[] };
   translationContext?: TranslationBoundaryContext;
   translationVisuals?: TranslationVisual[];

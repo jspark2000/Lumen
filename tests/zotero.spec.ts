@@ -1,3 +1,4 @@
+import { savedSession } from "./storage-helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
@@ -189,10 +190,7 @@ test("Zotero is lazy and read-only; PDF references are separate from local uploa
   await page.getByRole("button", { name: "답변 노트로 저장" }).click();
   await expect
     .poll(() =>
-      page.evaluate(
-        (id) => localStorage.getItem(`lumen-session:${id}`),
-        sourceId,
-      ),
+      savedSession(page, sourceId).then(session => JSON.stringify(session)),
     )
     .toContain('"notes":[{');
   await page.reload();

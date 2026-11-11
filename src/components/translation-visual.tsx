@@ -42,12 +42,12 @@ function TranslationVisual({
     let cancelled = false;
     let task: ReturnType<PDFPageProxy["render"]> | undefined;
     let page: PDFPageProxy | undefined;
-    setStatus("loading");
     void (async () => {
       try {
         const loaded = await context.getPage(figure.page);
         page = loaded;
         if (cancelled) return;
+        setStatus("loading");
         await context.runRender(async () => {
           if (cancelled) return;
           const base = loaded.getViewport({ scale: 1 });

@@ -1,0 +1,257 @@
+{
+  "date": "2026-11-10",
+  "baseCommit": "3274f068cc1eb68b2c509d2a3e02a7c328b22fa7",
+  "measuredTree": "Uncommitted Next.js upgrade and performance implementation on top of baseCommit",
+  "environment": {
+    "node": "22.22.0",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "browser": "Google Chrome 157.0.8103.39",
+    "playwright": "1.64.0",
+    "next": "16.4.6",
+    "zod": "4.6.6",
+    "build": "production",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "deviceScaleFactor": 2,
+    "cpuSlowdown": 4,
+    "hardwareConcurrencyHint": 2,
+    "deviceMemoryGiBHint": 2
+  },
+  "methodology": {
+    "realLLMCalls": false,
+    "execution": "Sequential runs without concurrent builds or test suites. Fresh browser contexts per run.",
+    "baseline": "One run collected during the preceding analysis on the original project; exploratory comparison, not a statistical guarantee.",
+    "streaming": "100 Markdown chunks including math, nominal 35 ms interval. Timer execution itself can be delayed by main-thread load. Three final chat runs; other scenarios one run each.",
+    "pdf": "Ready waits for full analysis and page-1 text layer, not just progressive page readiness. Navigation waits for five distant pages. Synthetic PDFs contain simple text and do not represent image-heavy research papers.",
+    "context": "15/100/300 synthetic pages. Five samples per warm/uncached median. Uncached samples use distinct cloned source objects; warm samples reuse a source object. Request bytes cover retrieval source/document ID plus context, not all HTTP fields. Node benchmark is not CPU-throttled.",
+    "scroll": "scrollIntoViewCalls does not count scrollTop assignments. Reduced calls alone do not measure total scrolling."
+  },
+  "streaming": {
+    "baselineChatSingleRun": {
+      "elapsedMs": 6707,
+      "longTasks": 25,
+      "longTaskMs": 2948,
+      "maxLongTaskMs": 214,
+      "frameIntervalP95Ms": 133,
+      "scrollIntoViewCalls": 29
+    },
+    "finalChatRuns": [
+      {
+        "mode": "chat",
+        "history": 0,
+        "scenario": "100 math-bearing markdown chunks / 35ms schedule / CPU 4x / no real LLM",
+        "elapsedMs": 5084,
+        "longTasks": 9,
+        "longTaskMs": 1091,
+        "maxLongTaskMs": 203,
+        "frameIntervalP95Ms": 50,
+        "scrollIntoViewCalls": 1
+      },
+      {
+        "mode": "chat",
+        "history": 0,
+        "scenario": "100 math-bearing markdown chunks / 35ms schedule / CPU 4x / no real LLM",
+        "elapsedMs": 5094,
+        "longTasks": 10,
+        "longTaskMs": 1186,
+        "maxLongTaskMs": 197,
+        "frameIntervalP95Ms": 50,
+        "scrollIntoViewCalls": 1
+      },
+      {
+        "mode": "chat",
+        "history": 0,
+        "scenario": "100 math-bearing markdown chunks / 35ms schedule / CPU 4x / no real LLM",
+        "elapsedMs": 5199,
+        "longTasks": 10,
+        "longTaskMs": 1208,
+        "maxLongTaskMs": 214,
+        "frameIntervalP95Ms": 50,
+        "scrollIntoViewCalls": 1
+      }
+    ],
+    "finalChatMedian": {
+      "elapsedMs": 5094,
+      "longTasks": 10,
+      "longTaskMs": 1186,
+      "maxLongTaskMs": 203,
+      "frameIntervalP95Ms": 50,
+      "scrollIntoViewCalls": 1
+    },
+    "longTaskTimeReductionPercent": 59.77,
+    "history200": {
+      "mode": "chat",
+      "history": 200,
+      "scenario": "100 math-bearing markdown chunks / 35ms schedule / CPU 4x / no real LLM",
+      "elapsedMs": 5518,
+      "longTasks": 12,
+      "longTaskMs": 1333,
+      "maxLongTaskMs": 217,
+      "frameIntervalP95Ms": 50,
+      "scrollIntoViewCalls": 1
+    },
+    "translation": {
+      "mode": "translation",
+      "history": 0,
+      "scenario": "100 math-bearing markdown chunks / 35ms schedule / CPU 4x / no real LLM",
+      "elapsedMs": 5764,
+      "longTasks": 15,
+      "longTaskMs": 1618,
+      "maxLongTaskMs": 211,
+      "frameIntervalP95Ms": 83,
+      "scrollIntoViewCalls": 0
+    }
+  },
+  "pdf": {
+    "baseline15PageSampleSingleRun": {
+      "readyMs": 2788,
+      "navigateMs": 2805,
+      "initial": {
+        "canvases": 3,
+        "canvasMiB": 18.54,
+        "textSpans": 239,
+        "longTasks": 7
+      },
+      "afterNavigation": {
+        "canvases": 3,
+        "canvasMiB": 18.54,
+        "textSpans": 306,
+        "longTasks": 25
+      },
+      "taskSeconds": 4.985,
+      "jsHeapMiB": 15.04
+    },
+    "final15PageSample": {
+      "scenario": "2 logical cores / 2 GiB device hint / DPR 2 / 4x CPU slowdown / 15 pages / sample",
+      "readyMs": 1925,
+      "navigateMs": 2833,
+      "initial": {
+        "canvases": 3,
+        "canvasMiB": 18.54,
+        "textSpans": 239,
+        "cardLayoutReads": 0,
+        "storageWrites": 3,
+        "longTasks": 5
+      },
+      "afterNavigation": {
+        "canvases": 3,
+        "canvasMiB": 18.54,
+        "textSpans": 306,
+        "cardLayoutReads": 0,
+        "storageWrites": 8,
+        "longTasks": 21
+      },
+      "taskSeconds": 4.179,
+      "jsHeapMiB": 15.15
+    },
+    "final100PageSynthetic": {
+      "scenario": "2 logical cores / 2 GiB device hint / DPR 2 / 4x CPU slowdown / 100 pages / synthetic",
+      "readyMs": 1340,
+      "navigateMs": 2276,
+      "initial": {
+        "canvases": 3,
+        "canvasMiB": 18.54,
+        "textSpans": 108,
+        "cardLayoutReads": 0,
+        "storageWrites": 3,
+        "longTasks": 6
+      },
+      "afterNavigation": {
+        "canvases": 3,
+        "canvasMiB": 18.54,
+        "textSpans": 108,
+        "cardLayoutReads": 0,
+        "storageWrites": 8,
+        "longTasks": 10
+      },
+      "taskSeconds": 2.03,
+      "jsHeapMiB": 15.03
+    },
+    "final300PageSynthetic": {
+      "scenario": "2 logical cores / 2 GiB device hint / DPR 2 / 4x CPU slowdown / 300 pages / synthetic",
+      "readyMs": 2011,
+      "navigateMs": 2455,
+      "initial": {
+        "canvases": 3,
+        "canvasMiB": 18.54,
+        "textSpans": 108,
+        "cardLayoutReads": 0,
+        "storageWrites": 3,
+        "longTasks": 8
+      },
+      "afterNavigation": {
+        "canvases": 3,
+        "canvasMiB": 18.54,
+        "textSpans": 108,
+        "cardLayoutReads": 0,
+        "storageWrites": 8,
+        "longTasks": 12
+      },
+      "taskSeconds": 2.648,
+      "jsHeapMiB": 23.14
+    }
+  },
+  "context": [
+    {
+      "pages": 15,
+      "fullRequestBytes": 79214,
+      "cachedRequestBytes": 3689,
+      "coldMs": 12.47,
+      "warmMedianMs": 0.21,
+      "uncachedMedianMs": 10.5
+    },
+    {
+      "pages": 100,
+      "fullRequestBytes": 508635,
+      "cachedRequestBytes": 3689,
+      "coldMs": 66.91,
+      "warmMedianMs": 0.52,
+      "uncachedMedianMs": 67.35
+    },
+    {
+      "pages": 300,
+      "fullRequestBytes": 1523235,
+      "cachedRequestBytes": 3689,
+      "coldMs": 209.99,
+      "warmMedianMs": 1.37,
+      "uncachedMedianMs": 201.89
+    }
+  ],
+  "validation": {
+    "serverAndUnitTests": {
+      "passed": 149,
+      "failed": 0
+    },
+    "browserTests": {
+      "passed": 87,
+      "failed": 0
+    },
+    "typecheck": "passed",
+    "productionBuild": "passed",
+    "lint": {
+      "errors": 0,
+      "existingWarnings": 2
+    },
+    "productionAuditVulnerabilities": 0,
+    "packagedElectronAppTested": false
+  },
+  "limits": [
+    "No provider latency, billing, real model answer quality or packaged Electron performance was measured.",
+    "Context budget is a configurable text estimate with image/output allowances, not a provider tokenizer guarantee.",
+    "Retrieval budgets and full-text summary semantics were retained. List virtualization and provider process pooling were not introduced."
+  ],
+  "reproduction": [
+    "npm run build",
+    "npm run start -- --port 43120",
+    "PLAYWRIGHT_BASE_URL=http://127.0.0.1:43120 PLAYWRIGHT_CHANNEL=chrome npm run benchmark:streaming",
+    "PLAYWRIGHT_BASE_URL=http://127.0.0.1:43120 PLAYWRIGHT_CHANNEL=chrome BENCHMARK_HISTORY=200 npm run benchmark:streaming",
+    "PLAYWRIGHT_BASE_URL=http://127.0.0.1:43120 PLAYWRIGHT_CHANNEL=chrome BENCHMARK_MODE=translation npm run benchmark:streaming",
+    "PLAYWRIGHT_BASE_URL=http://127.0.0.1:43120 PLAYWRIGHT_CHANNEL=chrome npm run benchmark",
+    "PLAYWRIGHT_BASE_URL=http://127.0.0.1:43120 PLAYWRIGHT_CHANNEL=chrome BENCHMARK_PAGES=100 npm run benchmark",
+    "PLAYWRIGHT_BASE_URL=http://127.0.0.1:43120 PLAYWRIGHT_CHANNEL=chrome BENCHMARK_PAGES=300 npm run benchmark",
+    "npm run benchmark:context"
+  ]
+}

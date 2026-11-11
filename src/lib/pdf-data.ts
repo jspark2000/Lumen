@@ -2,7 +2,7 @@ import type { PDFDocumentProxy, PDFPageProxy, OPS } from "pdfjs-dist";
 import type { PdfAnalysis } from "./pdf-analysis-protocol";
 import type { PageAnalysis } from "./pdf-analysis";
 import { readDrawingGeometry } from "./pdf-drawing-geometry";
-import type { OutlineItem, PaperData } from "./types";
+import type { OutlineItem, PaperData, PageData } from "./types";
 
 async function analyzeProxyPage(
   page: PDFPageProxy,
@@ -54,6 +54,8 @@ export async function extractPaper(
   ops?: typeof OPS,
   options: {
     concurrency?: number;
+    priorityPage?: () => number;
+    onPage?: (page: PageData) => void;
     cleanupPage?: (number: number) => boolean;
     analysis?: PdfAnalysis;
   } = {},
@@ -72,16 +74,24 @@ export async function extractPaper(
       1,
       Math.min(4, Math.floor(options.concurrency || 2)),
     );
-    for (let start = 1; start <= pdf.numPages; start += concurrency) {
+    const remaining = new Set(Array.from({ length: pdf.numPages }, (_, i) => i + 1));
+    let ordered: number[] = [];
+    let lastPriority = NaN;
+    while (remaining.size) {
       if (isCancelled()) return null;
+      const priority = options.priorityPage?.() || 1;
+      if (priority !== lastPriority) {
+        ordered = [...remaining].sort((a, b) => Math.abs(b - priority) - Math.abs(a - priority));
+        lastPriority = priority;
+      }
+      const batch = Array.from({ length: Math.min(concurrency, ordered.length) }, () => ordered.pop()!);
+      batch.forEach(number => remaining.delete(number));
       await Promise.all(
-        Array.from(
-          { length: Math.min(concurrency, pdf.numPages - start + 1) },
-          async (_, offset) => {
-            const number = start + offset;
+        batch.map(async (number) => {
             const page = await pdf.getPage(number);
             try {
               await analyzeProxyPage(page, number, analysis, isCancelled, ops);
+              if (!isCancelled() && options.onPage && analysis.preview) options.onPage(await analysis.preview(number));
             } finally {
               if (options.cleanupPage?.(number)) page.cleanup();
             }
@@ -121,6 +131,7 @@ export async function extractPaper(
     if (native) await visit(native);
     if (isCancelled()) return null;
     return {
+      complete: true,
       title: title || fallback.replace(/\.pdf$/i, ""),
       pages,
       outline: outline.length

@@ -278,6 +278,37 @@ test("side captions ignore tall column-gutter paths and retain all diagram panel
   assert.ok((rect.x + rect.width) * 600 < 420);
 });
 
+test("RRM Figure 4 stays in its column when neighboring prose contains short headings and math fragments", () => {
+  // Layout of page 7: a raster scatter plot in the left column, with a heading
+  // and split degree symbols in the article column immediately to its right.
+  // Mirror it as well: the boundary must not assume figures are on the left.
+  for (const mirrored of [false, true]) {
+    const mirror = (box: PageTextBox): PageTextBox => mirrored
+      ? { ...box, x: 1 - box.x - box.width } : box;
+    const fig = caption("Figure 4", 48, 580, 240);
+    if (mirrored) fig.captionRect!.x = 1 - fig.captionRect!.x - fig.captionRect!.width;
+    const rect = detectVisualBounds(viewport, new Float64Array(), [fig], [
+      line("The neighboring column describes the orientation of the two domains.", 310, 380, 240),
+      line("Another paragraph line explains the available experimental structures.", 310, 392, 240),
+      line("Inter-domain orientation", 310, 434, 115),
+      line("The orientation is characterized by vectors in the conserved strands.", 310, 448, 240),
+      line("These vectors describe the relative arrangement of the two domains.", 310, 460, 240),
+      line("The ranges are calculated from the selected positions in each domain.", 310, 530, 240),
+      line("to 180", 310, 546, 27),
+      line("\u00b0", 340, 546, 4),
+      line("The next line continues the explanation of these measured angles.", 310, 558, 240),
+      line("Both RRMs bound/Unbound", 110, 368, 160),
+      line("AF-PDB RMSD", 110, 564, 120),
+    ].map(mirror), [mirrored ? drawing(310, 380, 550, 558) : drawing(50, 380, 290, 558)]).get(fig.id)!;
+    assert.ok(rect);
+    assert.ok(rect.y * 800 <= 368 && (rect.y + rect.height) * 800 >= 574,
+      "plot title and axis labels are retained");
+    const bounds = [rect.x * 600, (rect.x + rect.width) * 600];
+    assert.ok(mirrored ? bounds[0] > 300 : bounds[1] < 300,
+      "neighboring headings and formula fragments must stay outside the figure");
+  }
+});
+
 test("table column headings are trimmed from caption text at the first table rule", () => {
   const session = new PdfAnalysisSession();
   const item = (str: string, y: number) => ({

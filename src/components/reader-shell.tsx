@@ -8,6 +8,8 @@ import {
 
 import dynamic from "next/dynamic";
 import NextImage from "next/image";
+import SearchHighlight from "./search-highlight";
+import { textMatches } from "@/lib/text-search";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
@@ -85,8 +87,12 @@ import {
 } from "@/lib/zotero-types";
 import { loadMendeleySource } from "@/lib/mendeley-client";
 import { readMendeleyReference, mendeleySourceId, type MendeleyReference } from "@/lib/mendeley-types";
-import LibraryDialog from "./library-dialog";
+const LibraryDialog = dynamic(() => import("./library-dialog"));
 import Markdown from "./lazy-markdown";
+import StreamingMarkdown from "./streaming-markdown";
+import { readReaderSession, writeReaderSession } from "@/lib/reader-storage";
+import { createAnswerStream } from "@/lib/answer-stream";
+import { createPaperContextClient } from "@/lib/paper-context-client";
 import { answerMarkdownClassName } from "./markdown-styles";
 import { useStableCallback } from "./use-stable-callback";
 import Modal from "./modal";
@@ -96,7 +102,7 @@ import TranslationModelControl from "./translation-model-control";
 import AppearanceControls from "./appearance-controls";
 import EquationIndex from "./equation-index";
 import { useMacDesktop } from "./desktop-chrome";
-import PromptSettings from "./prompt-settings";
+const PromptSettings = dynamic(() => import("./prompt-settings"));
 import { PROMPT_STORAGE_KEY, readPromptOverrides, requestPrompt, type PromptOverrides, type PromptProfile } from "@/lib/ai-prompts";
 import DetachedWindow, { useDetachedWindows } from "./detached-window";
 import AssistantWidthHandle from "./assistant-width-handle";
@@ -433,7 +439,15 @@ function Workspace({
   onDrop: (file?: File) => Promise<void>;
   toast: (message: string) => void;
 }) {
+  const [answerStream] = useState(createAnswerStream);
+  const contextClient = useRef<ReturnType<typeof createPaperContextClient> | null>(null);
   const [data, setData] = useState<PaperData | null>(null);
+  useEffect(() => {
+    if (!data || data.complete === false) return;
+    const client = createPaperContextClient(data);
+    contextClient.current = client;
+    return () => { client.dispose(); if (contextClient.current === client) contextClient.current = null; };
+  }, [data]);
   const [pageCount, setPageCount] = useState(0);
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
@@ -449,6 +463,7 @@ function Workspace({
   const [rightOpen, setRightOpen] = useState(true);
   const [status, setStatus] = useState<CodexStatus | null>(null);
   const [settings, setSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
   const [promptSettings, setPromptSettings] = useState(false);
   const [promptOverrides, setPromptOverrides] = useState<PromptOverrides>({});
   const [shortcuts, setShortcuts] = useState(false);
@@ -575,34 +590,30 @@ function Workspace({
     const isDark = localStorage.getItem("lumen-theme") === "dark";
     setDark(isDark);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem(`lumen-session:${source.id}`) || "null",
-      ) as SavedSession | null;
+    let restoring = true;
+    void readReaderSession(source.id).then((value) => {
+      if (!restoring) return;
+      const saved = value as SavedSession | null;
       if (saved) {
         if (typeof saved.summary?.text === "string") setSummary(saved.summary);
         if (typeof saved.briefSummary?.text === "string") setBriefSummary(saved.briefSummary);
-        setMessages(
-          Array.isArray(saved.messages)
-            ? saved.messages.filter((message) => message.text)
-            : [],
-        );
+        setMessages(Array.isArray(saved.messages) ? saved.messages.filter(message => message.text).map(message => message.incomplete ? { ...message, error: true, errorMessage: "이전 답변이 완료되기 전에 닫혔습니다." } : message) : []);
         setNotes(Array.isArray(saved.notes) ? saved.notes : []);
         setTranslations(saved.translations || {});
         setTranslationVersions(saved.translationVersions || {});
         setBookmarked(!!saved.bookmarked);
         savedPage.current = Number(saved.page) || 1;
+        setPage(savedPage.current);
+        viewer.current?.goTo(savedPage.current);
       }
-    } catch {
-      /* Ignore a corrupt browser session. */
-    }
-    setSessionReady(true);
+    }).catch(() => toast("저장된 기록을 읽지 못했습니다. 브라우저 저장소를 확인해 주세요.")).finally(() => { if (restoring) setSessionReady(true); });
     return () => {
+      restoring = false;
       alive.current = false;
       operationCounter.current++;
       controller.current?.abort();
     };
-  }, [refreshStatus, source.id]);
+  }, [refreshStatus, source.id, toast]);
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty("--purple", preferences.accent);
@@ -634,45 +645,27 @@ function Workspace({
       }
     }
   }, [preferences, model, dark, sessionReady]);
+  const persistedFields = useRef<Record<string, unknown>>({});
+  const saveQueue = useRef(Promise.resolve());
   useEffect(() => {
     if (!sessionReady) return;
+    const snapshot = { messages, summary, briefSummary, notes, translations, translationVersions, bookmarked };
     const persist = () => {
-      try {
-        localStorage.setItem(
-          `lumen-session:${source.id}`,
-          JSON.stringify({
-            messages: messages.filter((message) => message.text),
-            summary,
-            briefSummary,
-            notes,
-            translations,
-            translationVersions,
-            bookmarked,
-            page,
-          }),
-        );
-      } catch {
+      const changed = Object.fromEntries(Object.entries(snapshot).filter(([key, value]) => persistedFields.current[key] !== value));
+      if (!Object.keys(changed).length) return;
+      persistedFields.current = snapshot;
+      saveQueue.current = saveQueue.current.then(() => writeReaderSession(source.id, changed)).catch(() => {
+        persistedFields.current = {};
         toast("브라우저 저장 공간이 부족하여 최근 기록을 저장하지 못했습니다.");
-      }
+      });
     };
     persistSession.current = persist;
-    const timer = setTimeout(persist, 500);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [
-    messages,
-    summary,
-    briefSummary,
-    notes,
-    translations,
-    translationVersions,
-    bookmarked,
-    page,
-    sessionReady,
-    source.id,
-    toast,
-  ]);
+    persist();
+  }, [messages, summary, briefSummary, notes, translations, translationVersions, bookmarked, sessionReady, source.id, toast]);
+  useEffect(() => {
+    if (!sessionReady) return;
+    try { localStorage.setItem(`lumen-page:${source.id}`, String(page)); } catch {}
+  }, [page, sessionReady, source.id]);
   useEffect(() => {
     if (!sessionReady) return;
     const persist = () => persistSession.current();
@@ -688,10 +681,10 @@ function Workspace({
   useEffect(() => {
     if (messages.length)
       chatEnd.current?.scrollIntoView({
-        behavior: busy?.target === "chat" ? "auto" : "smooth",
+        behavior: "auto",
         block: "end",
       });
-  }, [messages, busy]);
+  }, [messages.length]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "o") {
@@ -731,14 +724,14 @@ function Workspace({
       viewer.current?.goTo(number);
     }
   };
-  const ensureReady = (translation = false) => {
+  const ensureReady = (translation = false, localPage?: number) => {
     if (
       !isValidModel(getAISettings(model, preferences, translation).model || "")
     ) {
       toast("올바른 모델 이름을 입력해 주세요.");
       return false;
     }
-    if (!data) {
+    if (!sessionReady || !data || (data.complete === false && (!localPage || !data.pages[localPage - 1]?.text))) {
       toast("PDF 본문을 분석하고 있습니다. 잠시만 기다려 주세요.");
       return false;
     }
@@ -752,31 +745,29 @@ function Workspace({
     }
     return true;
   };
-  const payload = (
+  const payload = async (
     number: number,
     overrides: Partial<AIRequest>,
     translation = overrides.mode === "translate",
     profile: PromptProfile = overrides.mode || "chat",
-  ): AIRequest => {
+  ): Promise<AIRequest> => {
     const history = overrides.context === undefined && overrides.history
       ? boundHistory(overrides.history, { total: 1800, message: 900 })
       : overrides.history;
     const retrievalSource = overrides.context === undefined && (!overrides.mode || overrides.mode === "chat") && data
       ? localRetrievalSource(data) : undefined;
+    const contextStarted = performance.now();
+    const context = overrides.context ?? (data ? (contextClient.current
+      ? await contextClient.current.context(number, `${overrides.question || ""} ${overrides.selection || ""}`, history, Boolean(retrievalSource))
+      : (retrievalSource ? buildInitialRetrievalContext : buildContext)(data, number, `${overrides.question || ""} ${overrides.selection || ""}`, history)) : "");
+    performance.measure("lumen:context", { start: contextStarted, end: performance.now() });
     return {
       mode: "chat",
       title,
       page: number,
       // General chat already carries the page in paperContext.
       pageText: "",
-      context: overrides.context ?? (data
-        ? (retrievalSource ? buildInitialRetrievalContext : buildContext)(
-            data,
-            number,
-            `${overrides.question || ""} ${overrides.selection || ""}`,
-            history,
-          )
-        : ""),
+      context,
       ...getAISettings(model, preferences, translation),
       ...overrides,
       prompt: requestPrompt(profile, promptOverrides),
@@ -785,27 +776,38 @@ function Workspace({
     };
   };
   const run = async (
-    request: AIRequest,
+    pendingRequest: Promise<AIRequest> | AIRequest,
     target: Busy["target"],
     onAnswer: (answer: string) => void,
   ) => {
     lock.current = true;
     const current = new AbortController();
     controller.current = current;
-    setBusy({ target, page: request.page });
+    setBusy({ target, page });
+    answerStream.set("");
     setAIStatus("");
+    let lastAnswer = "";
+    let checkpoint = performance.now();
     try {
-      return await askCodex(request, current.signal, (answer) => {
+      const request = await pendingRequest;
+      current.signal.throwIfAborted();
+      setBusy({ target, page: request.page });
+      const result = await askCodex(request, current.signal, (answer) => {
         if (
           alive.current &&
           controller.current === current &&
           !current.signal.aborted
-        )
-          onAnswer(answer);
+        ) {
+          lastAnswer = answer;
+          answerStream.set(answer);
+          if (performance.now() - checkpoint > 5000) { onAnswer(answer); checkpoint = performance.now(); }
+        }
       }, (message) => {
         if (alive.current && controller.current === current && !current.signal.aborted) setAIStatus(message);
       }, ai);
+      return result;
     } finally {
+      if (alive.current && lastAnswer && (!controller.current || controller.current === current)) onAnswer(lastAnswer);
       if (controller.current === current) {
         controller.current = null;
         lock.current = false;
@@ -839,7 +841,7 @@ function Workspace({
         question: mode === "brief-summary"
           ? "논문 전체를 세 줄로 요약해 줘."
           : "논문 전체를 요약해 줘.",
-      }), mode, (text) => setResult({ text, error: "요약이 완료되지 않았습니다. 다시 요약해 주세요." }));
+      }), mode, (text) => setResult(previous => ({ text, error: previous.error || "요약이 완료되지 않았습니다. 다시 요약해 주세요." })));
       if (alive.current && currentOperation === operation.current)
         setResult((previous) => ({ text: previous.text }));
     } catch (error) {
@@ -866,10 +868,11 @@ function Workspace({
       await run(payload(page, { question: value, history }), "chat", (answer) =>
         setMessages((previous) =>
           previous.map((message) =>
-            message.id === id ? { ...message, text: answer } : message,
+            message.id === id ? { ...message, text: answer, incomplete: true } : message,
           ),
         ),
       );
+      setMessages(previous => previous.map(message => message.id === id ? { ...message, incomplete: false } : message));
     } catch (error) {
       const errorMessage =
         error instanceof Error && error.name === "AbortError"
@@ -885,6 +888,7 @@ function Workspace({
                 text: message.text || errorMessage,
                 errorMessage: message.text ? errorMessage : undefined,
                 error: true,
+                incomplete: false,
               }
             : message,
         ),
@@ -909,6 +913,7 @@ function Workspace({
       return;
     if (!ensureReady(true)) return;
     setTranslationDraft("");
+    answerStream.set("");
     // Reserve the request while rendering the page image, too.
     const token = ++operation.current;
     lock.current = true;
@@ -985,7 +990,7 @@ function Workspace({
           : questionText.trim()
             ? "chat"
             : "explain";
-    if (!ensureReady(mode === "translate")) return;
+    if (!ensureReady(mode === "translate", value.page)) return;
     const previousAnswer = value.answer;
     const history = boundHistory(value.history);
     setModal((previous) =>
@@ -995,7 +1000,7 @@ function Workspace({
     );
     try {
       // Selected text translation must translate just the selection, not the whole page.
-      const request = payload(
+      const request = await payload(
         value.page,
         {
           mode: mode === "translate" ? "chat" : mode,
@@ -1074,7 +1079,7 @@ function Workspace({
     autoExplain = true,
     visualProfile: "figure" | "table" | "equation" | "region" = "region",
   ) => {
-    if (!ensureReady()) return;
+    if (!ensureReady(false, number)) return;
     const value: SelectionModal = {
       id: crypto.randomUUID(),
       kind: "figure",
@@ -1090,6 +1095,7 @@ function Workspace({
     const token = ++operation.current;
     setModal(value);
     setRegionMode(false);
+    answerStream.set("");
     lock.current = true;
     setBusy({ target: "modal", page: number });
     try {
@@ -1174,20 +1180,16 @@ function Workspace({
     () =>
       search.trim().length > 1
         ? data?.pages
-            .filter((item) =>
-              item.text.toLowerCase().includes(search.toLowerCase()),
-            )
-            .map((item) => {
-              const index = item.text
-                .toLowerCase()
-                .indexOf(search.toLowerCase());
-              return {
+            .flatMap((item) => {
+              const match = textMatches(item.text, search)[0];
+              if (!match) return [];
+              return [{
                 page: item.number,
                 text: item.text.slice(
-                  Math.max(0, index - 45),
-                  index + search.length + 120,
+                  Math.max(0, match.start - 45),
+                  match.end + 120,
                 ),
-              };
+              }];
             }) || []
         : [],
     [data, search],
@@ -1363,7 +1365,7 @@ function Workspace({
         >
           {leftTab === "outline" ? (
             <>
-              {!data ? (
+              {!data || data.complete === false ? (
                 <div className="sidebar-loading flex gap-2 items-center p-2.5 text-[11px] text-muted-foreground">
                   <LoaderCircle
                     className="spin animate-reader-spin"
@@ -1441,7 +1443,7 @@ function Workspace({
               )}
             </>
           ) : leftTab === "equations" ? (
-            <EquationIndex equations={equations} loading={!data} busy={!!busy}
+            <EquationIndex equations={equations} loading={!data || data.complete === false} busy={!!busy}
               onGo={goToEquation} onExplain={viewerEquation} onRegion={()=>setRegionMode(true)} />
           ) : (
             <>
@@ -1939,7 +1941,7 @@ function Workspace({
                           }}
                         >
                           <strong>p. {result.page}</strong>
-                          <span>{result.text}</span>
+                          <span><SearchHighlight text={result.text} query={search} /></span>
                           <ChevronRight size={14} />
                         </button>
                       ))
@@ -1959,12 +1961,14 @@ function Workspace({
               hardwareAcceleration={desktop && preferences.pdfHardwareAcceleration}
               onZoomChange={setZoom}
               activePage={page}
+              searchQuery={search.trim()}
               regionMode={regionMode}
               translationOpen={translationOpen}
               translations={translations}
               translationVersions={translationVersions}
               translationPage={translationPage}
               translationDraft={translationDraft}
+              answerStream={answerStream}
               translationError={translationError}
               aiBusy={!!busy}
               onCancel={viewerCancel}
@@ -2086,7 +2090,7 @@ function Workspace({
                       </button>
                     ) : (
                       <button className="text-menu bg-primary text-primary-foreground rounded-md px-3 py-2 disabled:opacity-50"
-                        disabled={!data || !!busy} onClick={() => void summarizePaper(summaryMode)}>
+                        disabled={!data || data.complete === false || !!busy} onClick={() => void summarizePaper(summaryMode)}>
                         {displayedSummary.text ? "다시 요약하기" : "요약하기"}
                       </button>
                     )}
@@ -2098,7 +2102,7 @@ function Workspace({
                       </p>
                     )}
                     {displayedSummary.error && busy?.target !== summaryMode && <p role="alert" className="text-menu text-destructive mb-3">{displayedSummary.error}</p>}
-                    {displayedSummary.text && <Markdown>{displayedSummary.text}</Markdown>}
+                    {(displayedSummary.text || busy?.target === summaryMode) && <StreamingMarkdown stream={answerStream} active={busy?.target === summaryMode}>{displayedSummary.text}</StreamingMarkdown>}
                     {!displayedSummary.text && !displayedSummary.error && busy?.target !== summaryMode &&
                       <p className="text-menu text-muted-foreground">요약하기를 누르면 이곳에 요약이 표시됩니다.</p>}
                     {displayedSummary.text && busy?.target !== summaryMode && (
@@ -2147,7 +2151,7 @@ function Workspace({
                                 "이 논문의 핵심 기여를 3가지로 요약해 줘.",
                               )
                             }
-                            disabled={!data || !!busy}
+                            disabled={!data || data.complete === false || !!busy}
                           >
                             <span className="suggestion-icon grid place-items-center text-subtle">
                               <Sparkles size={16} />
@@ -2160,7 +2164,7 @@ function Workspace({
                                 "이 논문의 주요 방법론을 직관적인 예시로 쉽게 설명해 줘.",
                               )
                             }
-                            disabled={!data || !!busy}
+                            disabled={!data || data.complete === false || !!busy}
                           >
                             <span className="suggestion-icon grid place-items-center text-subtle">
                               <BookOpen size={16} />
@@ -2173,7 +2177,7 @@ function Workspace({
                                 "이 논문의 실험 결과와 한계점을 근거 페이지 번호와 함께 설명해 줘.",
                               )
                             }
-                            disabled={!data || !!busy}
+                            disabled={!data || data.complete === false || !!busy}
                           >
                             <span className="suggestion-icon grid place-items-center text-subtle">
                               <Scan size={16} />
@@ -2239,8 +2243,8 @@ function Workspace({
                                 p. {message.page}
                               </button>
                             </div>
-                            {message.text ? (
-                              <Markdown>{message.text}</Markdown>
+                            {message.text || (busy?.target === "chat" && message.id === messages.at(-1)?.id) ? (
+                              <StreamingMarkdown stream={answerStream} active={busy?.target === "chat" && message.id === messages.at(-1)?.id} autoScroll={message.id === messages.at(-1)?.id} status={aiStatus || undefined}>{message.text}</StreamingMarkdown>
                             ) : (
                               <div
                                 className={cn(
@@ -2389,7 +2393,7 @@ function Workspace({
                               "[&.stop]:bg-primary",
                             )}
                             type="submit"
-                            disabled={!question.trim() || !!busy || !data}
+                            disabled={!question.trim() || !!busy || !data || data.complete === false}
                             aria-label="질문 보내기"
                           >
                             <ArrowUp size={18} />
@@ -2657,15 +2661,15 @@ function Workspace({
                 <button onClick={cancel}>중단</button>
               </div>
             )}
-            {modal.answer ? (
+            {modal.answer || busy?.target === "modal" ? (
               <div
                 className={cn(
-                  "explanation-answer pt-2",
+                  "pt-2",
                   answerMarkdownClassName,
                   "[&_.markdown]:text-[13px] [&_.markdown]:leading-[2]",
                 )}
               >
-                <Markdown>{modal.answer}</Markdown>
+                <StreamingMarkdown className="explanation-answer" stream={answerStream} active={busy?.target === "modal"}>{modal.answer}</StreamingMarkdown>
               </div>
             ) : (
               !busy &&
@@ -3002,6 +3006,7 @@ function Workspace({
             </details>
           </div>
           <div className="settings-footer border-0 py-3 px-5 border-t-1 border-solid border-t-border shrink-0">
+            {settingsError && <p role="status" className="text-menu text-destructive mb-2">{settingsError}</p>}
             <button
               className={cn(
                 "primary-button gap-2 items-center justify-center py-[11px] px-[17px] rounded-[7px] bg-primary text-white text-[12px] font-[550]",
@@ -3014,9 +3019,11 @@ function Workspace({
                   return;
                 }
                 if (!isValidModel(translationModelOf(preferences))) {
+                  setSettingsError("올바른 번역 모델 이름을 입력해 주세요.");
                   toast("올바른 번역 모델 이름을 입력해 주세요.");
                   return;
                 }
+                setSettingsError("");
                 localStorage.setItem(ai.modelKey, model);
                 setSettings(false);
                 toast("설정을 저장했습니다.");

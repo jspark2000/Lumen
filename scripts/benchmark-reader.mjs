@@ -1,13 +1,18 @@
 // Repeatable local benchmark. AI responses are mocked; no Codex usage occurs.
 import { chromium } from "@playwright/test";
+import { syntheticPdf } from "./benchmark-pdf.mjs";
+const pageCount = Number(process.env.BENCHMARK_PAGES || 15);
+if (![15, 100, 300].includes(pageCount)) throw new Error("BENCHMARK_PAGES must be 15, 100 or 300");
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
 try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     deviceScaleFactor: 2,
   });
   const page = await context.newPage();
+  page.setDefaultTimeout(120000);
+  if (process.env.BENCHMARK_PAGES) await page.route("**/attention-is-all-you-need.pdf", route => route.fulfill({ contentType: "application/pdf", body: syntheticPdf(pageCount) }));
   await page.addInitScript(() => {
     localStorage.clear();
     Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 2 });
@@ -78,7 +83,7 @@ try {
     });
   const initial = await sample();
   const navigateStarted = performance.now();
-  for (const number of [4, 7, 10, 13, 15]) {
+  for (const number of (pageCount === 15 ? [4, 7, 10, 13, 15] : [.2, .4, .6, .8, 1].map(ratio => Math.round(pageCount * ratio)))) {
     const input = page.getByRole("textbox", { name: "페이지 번호" });
     await input.fill(String(number));
     await input.press("Enter");
@@ -94,7 +99,7 @@ try {
     JSON.stringify(
       {
         scenario:
-          "2 logical cores / 2 GiB device hint / DPR 2 / 4x CPU slowdown / 15-page sample",
+          `2 logical cores / 2 GiB device hint / DPR 2 / 4x CPU slowdown / ${pageCount} pages / ${process.env.BENCHMARK_PAGES ? "synthetic" : "sample"}`,
         readyMs,
         navigateMs: Math.round(performance.now() - navigateStarted),
         initial,

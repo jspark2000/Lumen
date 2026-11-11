@@ -1,3 +1,4 @@
+import { savedSession } from "./storage-helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
@@ -264,11 +265,7 @@ test("translation appears beside its PDF as chunks arrive and is saved only afte
   expect(translatedPage.x).toBeGreaterThan(original.x + original.width);
   expect(Math.abs(translatedPage.y - original.y)).toBeLessThan(2);
   expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem("lumen-session:demo-attention") || "{}")
-          .translations?.[1],
-    ),
+    await savedSession(page).then(session => session.translations?.[1]),
   ).toBeUndefined();
   await streamEvent(page, { type: "delta", text: "\n\n두 번째 본문입니다." });
   await expect(translation.locator(".translation-paper")).toContainText(
@@ -278,12 +275,7 @@ test("translation appears beside its PDF as chunks arrive and is saved only afte
   await expect(translation.getByRole("status")).toContainText("번역 완료");
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          JSON.parse(
-            localStorage.getItem("lumen-session:demo-attention") || "{}",
-          ).translations?.[1],
-      ),
+      savedSession(page).then(session => session.translations?.[1]),
     )
     .toContain("두 번째 본문");
 });
@@ -313,11 +305,7 @@ test("stopping translation keeps its partial output visible without caching it a
   );
   await expect(translation.getByRole("status")).toHaveCount(0);
   expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem("lumen-session:demo-attention") || "{}")
-          .translations?.[1],
-    ),
+    await savedSession(page).then(session => session.translations?.[1]),
   ).toBeUndefined();
   await translation
     .getByRole("button", { name: "다시 시도", exact: true })
@@ -376,11 +364,7 @@ test("failed retranslation keeps the saved version and never marks the new parti
   );
   await expect(translation.getByRole("status")).toHaveCount(0);
   expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem("lumen-session:demo-attention") || "{}")
-          .translations?.[1],
-    ),
+    await savedSession(page).then(session => session.translations?.[1]),
   ).toBe("기존에 저장된 번역입니다.");
 });
 
@@ -1108,18 +1092,18 @@ test("dragging real PDF text opens an action popover before a non-blocking expla
 });
 
 test("minimal reader chrome has single-line suggestions that still send their original questions", async ({
-  page,
+  browser,
 }) => {
   const requests: Payload[] = [];
-  // Reset only this isolated test browser, before each document's React restoration.
-  await page.addInitScript(() => localStorage.clear());
-  await mockAI(page, requests);
   const choices = [
     { title: "핵심 요약", prompt: "핵심 기여" },
     { title: "방법론 설명", prompt: "주요 방법론" },
     { title: "실험 결과와 한계", prompt: "실험 결과와 한계점" },
   ];
   for (const choice of choices) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await mockAI(page, requests);
     await ready(page);
     await expect(page.locator(".suggestion-list > button")).toHaveCount(3);
     await expect(
@@ -1137,6 +1121,7 @@ test("minimal reader chrome has single-line suggestions that still send their or
     expect(requests.at(-1)?.context).toContain("[p. 1]");
     expect(requests.at(-1)?.context.length).toBeLessThanOrEqual(20000);
     expect(requests.at(-1)?.pageText).toBe("");
+    await context.close();
   }
 });
 
@@ -1353,9 +1338,7 @@ test("page translation includes the page image and is cached across reloads", as
   ).toBeGreaterThan(5000);
   await expect
     .poll(() =>
-      page.evaluate(
-        () => localStorage.getItem("lumen-session:demo-attention") || "",
-      ),
+      savedSession(page).then(session => JSON.stringify(session)),
     )
     .toContain("어텐션만 있으면 됩니다");
   await ready(page);
@@ -1474,20 +1457,13 @@ test("legacy translations remain readable and update on explicit translation wit
   );
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          JSON.parse(
-            localStorage.getItem("lumen-session:demo-attention") || "{}",
-          ).translationVersions?.[1],
-      ),
+      savedSession(page).then(session => session.translationVersions?.[1]),
     )
     .toBe(4);
-  const session = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("lumen-session:demo-attention") || "{}"),
-  );
-  expect(session.notes[0].text).toBe("보관된 연구 노트");
-  expect(session.messages[0].text).toBe("보관된 질문");
-  expect(session.translations[2]).toBe("다른 페이지의 예전 번역");
+  const session = await savedSession(page);
+  expect(session.notes![0].text).toBe("보관된 연구 노트");
+  expect(session.messages![0].text).toBe("보관된 질문");
+  expect(session.translations![2]).toBe("다른 페이지의 예전 번역");
   expect(session.bookmarked).toBe(true);
   await ready(page);
   await page.getByRole("button", { name: "1페이지 번역", exact: true }).click();
@@ -1990,11 +1966,7 @@ test("streaming visual markers keep one crop canvas across deltas and resize, wi
     .click();
   await expect(visual).toHaveAttribute("data-visual-status", "ready");
   expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem("lumen-session:demo-attention") || "{}")
-          .translations?.[3],
-    ),
+    await savedSession(page).then(session => session.translations?.[3]),
   ).toBeUndefined();
   await page
     .locator('[data-translation-page="3"]')
@@ -2840,8 +2812,7 @@ test("full summary is explicit, uses all pages, persists separately and leaves c
   expect(requests[0].history).toEqual([]);
   for (let number = 1; number <= 15; number++) expect(requests[0].context).toContain(`[p. ${number}]`);
   expect(requests[0].context.length).toBeGreaterThan(20000);
-  await expect.poll(() => page.evaluate(() => Object.entries(localStorage)
-    .some(([key, value]) => key.startsWith("lumen-session:") && JSON.parse(value).summary?.text?.includes("Transformer")))).toBe(true);
+  await expect.poll(() => savedSession(page).then(session => session.summary?.text?.includes("Transformer"))).toBe(true);
   await page.reload();
   await page.getByRole("button", { name: "전체 요약", exact: true }).click();
   await expect(page.locator(".summary-panel .markdown")).toContainText("Transformer");
@@ -2874,8 +2845,7 @@ test("three-line summary uses full text and persists independently from full sum
   expect(requests[1].history).toEqual([]);
   expect(requests[1].pageText).toBe("");
   await page.screenshot({ path: testInfo.outputPath("three-line-summary.png") });
-  await expect.poll(() => page.evaluate(() => Object.entries(localStorage)
-    .some(([key, value]) => key.startsWith("lumen-session:") && JSON.parse(value).briefSummary?.text?.includes("핵심 기여입니다")))).toBe(true);
+  await expect.poll(() => savedSession(page).then(session => session.briefSummary?.text?.includes("핵심 기여입니다"))).toBe(true);
   await page.reload();
   await page.getByRole("button", { name: "세 줄 요약", exact: true }).click();
   await expect(page.locator(".summary-panel .markdown li")).toHaveCount(3);
@@ -2965,9 +2935,7 @@ test("chat keeps conversation context and answers can become persistent notes", 
   expect(await readFile((await file.path())!, "utf8")).toContain("Transformer");
   await expect
     .poll(() =>
-      page.evaluate(
-        () => localStorage.getItem("lumen-session:demo-attention") || "",
-      ),
+      savedSession(page).then(session => JSON.stringify(session)),
     )
     .toContain('"notes":[{');
   await ready(page);
@@ -3065,10 +3033,27 @@ test("search finds page matches and model settings reach the next request", asyn
   await mockAI(page, requests);
   await ready(page);
   await page.getByRole("button", { name: "논문 검색", exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "논문 본문 검색", exact: true })
-    .fill("positional encoding");
-  await expect(page.locator(".search-results button").first()).toBeVisible();
+  const searchInput = page.getByRole("textbox", { name: "논문 본문 검색", exact: true });
+  await searchInput.fill("  POSITIONAL encoding  ");
+  const result = page.locator(".search-results button").first();
+  await expect(result.locator("mark").first()).toHaveCSS("background-color", "rgb(255, 224, 102)");
+  const resultPage = Number((await result.locator("strong").innerText()).replace(/\D/g, ""));
+  await result.click();
+  const visibleMatches = () => page.evaluate(number => Array.from(CSS.highlights.get("lumen-pdf-search") || [])
+    .filter(range => range instanceof Range && range.startContainer.isConnected &&
+      range.startContainer.parentElement?.closest(`[data-page="${number}"]`) &&
+      /positional\s*encoding/i.test(range.toString()) && range.getBoundingClientRect().width > 0).length, resultPage);
+  await expect.poll(visibleMatches).toBeGreaterThan(0);
+  const canvas = page.locator(`[data-page="${resultPage}"] canvas`);
+  const width = (await canvas.boundingBox())!.width;
+  await page.getByRole("button", { name: "확대", exact: true }).click();
+  await expect.poll(async () => (await canvas.boundingBox())?.width || 0).toBeGreaterThan(width);
+  await expect.poll(visibleMatches).toBeGreaterThan(0);
+  await page.locator(`[data-page="${resultPage}"] .textLayer span`).filter({ hasText: /positional/i }).first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("search-highlight.png") });
+  await page.getByRole("button", { name: "논문 검색", exact: true }).click();
+  await searchInput.fill("");
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get("lumen-pdf-search")?.size || 0)).toBe(0);
   await page.getByRole("button", { name: "검색 닫기", exact: true }).click();
   await page.getByRole("button", { name: "설정", exact: true }).click();
   await page
@@ -3138,4 +3123,33 @@ test("local API rejects cross-origin requests and invalid payloads before starti
     headers: { "Sec-Fetch-Site": "cross-site" },
   });
   expect(status.status()).toBe(403);
+});
+
+
+test("streaming preserves the reader's scroll position when they review earlier text", async ({ page }) => {
+  await controlledAI(page);
+  await ready(page);
+  await page.getByRole("textbox", { name: "논문에 질문", exact: true }).fill("긴 설명을 해줘");
+  await page.getByRole("button", { name: "질문 보내기", exact: true }).click();
+  await streamEvent(page, { type: "delta", text: "설명 문단입니다.\n\n".repeat(100) });
+  await expect(page.locator(".message.assistant .markdown")).toContainText("설명 문단");
+  await page.locator(".chat-scroll").evaluate(element => { element.scrollTop = 0; element.dispatchEvent(new Event("scroll")); });
+  await streamEvent(page, { type: "delta", text: "새로운 끝 문장입니다." });
+  await expect(page.locator(".message.assistant .markdown")).toContainText("새로운 끝 문장");
+  expect(await page.locator(".chat-scroll").evaluate(element => element.scrollTop)).toBeLessThan(5);
+  await streamEvent(page, { type: "done" });
+});
+
+test("a checkpoint restored after closing an unfinished answer is marked incomplete", async ({ page }) => {
+  await controlledAI(page);
+  await ready(page);
+  await page.getByRole("textbox", { name: "논문에 질문", exact: true }).fill("중간 저장을 확인해 줘");
+  await page.getByRole("button", { name: "질문 보내기", exact: true }).click();
+  await streamEvent(page, { type: "delta", text: "저장할 첫 문장입니다." });
+  await page.waitForTimeout(5100);
+  await streamEvent(page, { type: "delta", text: " 아직 작성 중입니다." });
+  await expect.poll(() => savedSession(page).then(session => session.messages?.at(-1)?.incomplete)).toBe(true);
+  await page.reload();
+  await expect(page.locator(".message.assistant")).toContainText("저장할 첫 문장");
+  await expect(page.locator(".message.assistant [role=alert]")).toContainText("완료되기 전에");
 });

@@ -16,4 +16,5 @@ test("full summary preserves every page verbatim beyond ordinary context limits"
 test("full summary fails explicitly instead of silently truncating oversized or empty source", () => {
   assert.throws(() => buildFullSummaryContext(paper(["x".repeat(FULL_SUMMARY_MAX_CHARS)])), /200만 자/);
   assert.throws(() => buildFullSummaryContext(paper(["", " \n"])), /본문을 추출하지/);
+  assert.throws(() => buildFullSummaryContext({ ...paper(["Available page"]), complete: false }), /모든 페이지/);
 });

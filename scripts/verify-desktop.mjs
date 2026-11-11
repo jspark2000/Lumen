@@ -49,10 +49,13 @@ async function launch() {
   await page.addInitScript(() => {
     window.lumenAnalysisWorkers = [];
     window.lumenCanvasReadHints = [];
+    window.lumenCanvasContexts = [];
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, options) {
-      if (type === "2d" && typeof options?.willReadFrequently === "boolean")
+      if (type === "2d" && typeof options?.willReadFrequently === "boolean") {
         window.lumenCanvasReadHints.push(options.willReadFrequently);
+        window.lumenCanvasContexts.push({ canvas: this, hint: options.willReadFrequently });
+      }
       return getContext.call(this, type, options);
     };
     const NativeWorker = window.Worker;
@@ -144,7 +147,14 @@ try {
   assert.ok(analysis.tasks.includes("visuals"));
   assert.equal(analysis.tasks.at(-1), "finish");
   assert.equal(analysis.terminated, true);
-  const settingsButton = page.getByRole("button", { name: "설정", exact: true });
+  const openSettings = async () => {
+    await application.evaluate(({ Menu }) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById("lumen-settings");
+      if (!item) throw new Error("The macOS Settings menu is missing");
+      item.click();
+    });
+    await expect(page.getByRole("dialog", { name: "리더 설정", exact: true })).toBeVisible();
+  };
   const hardwareSwitch = page.getByRole("switch", { name: "PDF 하드웨어 가속", exact: true });
   const pageInput = page.getByRole("textbox", { name: "페이지 번호", exact: true });
   await pageInput.fill("4");
@@ -153,24 +163,30 @@ try {
   await expect(page.locator('[data-page="4"] .textLayer')).toBeInViewport();
   await page.getByRole("button", { name: "확대", exact: true }).click();
   await expect(page.getByRole("button", { name: "110%", exact: true })).toBeVisible();
-  await settingsButton.click();
+  await openSettings();
   await expect(hardwareSwitch).toHaveAttribute("aria-checked", "false");
   await expect(hardwareSwitch).toHaveText("OFF");
   for (const enabled of [true, false, true]) {
-    await page.evaluate(() => { window.lumenCanvasReadHints = []; });
+    await page.evaluate(() => { window.lumenCanvasReadHints = []; window.lumenCanvasContexts = []; });
     await hardwareSwitch.click();
     await expect(hardwareSwitch).toHaveAttribute("aria-checked", String(enabled));
     await page.getByRole("button", { name: "설정 저장", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.lumenCanvasReadHints.length)).toBeGreaterThan(0);
-    await expect.poll(() => page.evaluate(() => !document.querySelector('[aria-label="1페이지 번역"]').disabled)).toBe(true);
-    const hints = await page.evaluate(() => window.lumenCanvasReadHints);
-    assert.equal(hints.includes(false), enabled, "PDF.js intermediate canvases must follow the acceleration setting");
+    await expect(page.getByRole("button", { name: "4페이지 번역", exact: true })).toBeEnabled({ timeout: 30000 });
+    // A previous viewer can finish a cancelled render after the setting changes.
+    // Check the replacement page's connected canvas, excluding detached canvases.
+    const currentHints = () => page.evaluate(() => window.lumenCanvasContexts
+      .filter(({ canvas }) => canvas.isConnected && canvas.closest('[data-page="4"]'))
+      .map(({ hint }) => hint));
+    await expect.poll(async () => (await currentHints()).length).toBeGreaterThan(0);
+    assert.ok((await currentHints()).every(hint => hint === !enabled),
+      "The current PDF canvas must follow the acceleration setting");
     await expect(pageInput).toHaveValue("4");
     await expect(page.locator('[data-page="4"] .textLayer')).toBeVisible();
     await expect(page.locator('[data-page="4"] .textLayer')).toBeInViewport();
     await expect(page.getByRole("button", { name: "110%", exact: true })).toBeVisible();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("lumen-preferences")).pdfHardwareAcceleration), enabled);
-    await settingsButton.click();
+    await openSettings();
   }
   await page.screenshot({ path: join(projectRoot, "test-results/desktop-hardware-acceleration.png") });
   await page.getByRole("button", { name: "설정 저장", exact: true }).click();
@@ -194,7 +210,7 @@ try {
   await expect(page.locator(".message.assistant").last()).toContainText("두 번째 문장입니다.");
   await expect(page.locator(".message.assistant").last()).toHaveAttribute("aria-busy", "false");
 
-  await page.getByRole("button", { name: "설정", exact: true }).click();
+  await openSettings();
   await page.getByRole("button", { name: "프롬프트 설정", exact: true }).click();
   const promptDialog = page.getByRole("dialog", { name: "프롬프트 설정", exact: true });
   await expect(promptDialog.getByRole("textbox")).toHaveValue(/연구 도우미 Lumen/);
@@ -213,7 +229,7 @@ try {
   await page.getByRole("button", { name: "1페이지 번역", exact: true }).click();
   await expect(page.locator('[data-translation-page="1"]')).toContainText("네이티브 이미지 검증 완료");
   assert.deepEqual(captures[0].prompt, { profile: "translate", task: "데스크톱 사용자 번역 지침" });
-  await page.getByRole("button", { name: "설정", exact: true }).click();
+  await openSettings();
   await page.getByRole("button", { name: "프롬프트 설정", exact: true }).click();
   await promptDialog.getByRole("button", { name: /페이지 번역/ }).click();
   await expect(promptDialog.getByRole("textbox")).toHaveValue("데스크톱 사용자 번역 지침");
@@ -380,7 +396,7 @@ try {
   await page.getByRole("button", { name: "라이트 모드", exact: true }).click();
   await expectTheme(page, "light");
   assert.equal(await page.evaluate(() => localStorage.getItem("lumen-desktop-verification")), "persisted");
-  await page.getByRole("button", { name: "설정", exact: true }).click();
+  await openSettings();
   await expect(page.getByRole("switch", { name: "PDF 하드웨어 가속", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect.poll(() => page.evaluate(() => window.lumenCanvasReadHints.includes(false))).toBe(true);
   await page.getByRole("button", { name: "설정 저장", exact: true }).click();

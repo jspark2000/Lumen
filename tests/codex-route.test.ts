@@ -78,7 +78,8 @@ test("PDF-only dynamic tools return local evidence, enforce five rounds and reco
     assert.equal(result.retrievalResults.length, 6);
     for (const resultItem of result.retrievalResults.slice(0, 5)) assert.ok(resultItem.excerpts.length > 0);
     assert.ok(result.retrievalResults[5].error);
-    assert.ok(result.prompt.includes("at most 5 sequential retrieval rounds"));
+    assert.ok(result.threadParams.baseInstructions.includes("at most 5 sequential retrieval rounds"));
+    assert.ok(!result.prompt.includes("at most 5 sequential retrieval rounds"));
     assert.ok(events.some((event) => event.type === "status" && event.message.includes("(5/5)")));
     const metrics = events.find((event) => event.type === "metrics");
     assert.equal(metrics.retrieval.rounds, 5);

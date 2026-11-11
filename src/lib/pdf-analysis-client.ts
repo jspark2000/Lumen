@@ -1,3 +1,4 @@
+import type { PageData } from "./types";
 import type { PaperAnalysis } from "./pdf-analysis";
 import type {
   AnalysisRequest,
@@ -16,7 +17,7 @@ export function createWorkerPdfAnalysis(signal: AbortSignal): PdfAnalysis {
   const pending = new Map<
     number,
     {
-      resolve: (value: boolean | PaperAnalysis | undefined) => void;
+      resolve: (value: boolean | PaperAnalysis | PageData | undefined) => void;
       reject: (error: Error) => void;
     }
   >();
@@ -45,7 +46,7 @@ export function createWorkerPdfAnalysis(signal: AbortSignal): PdfAnalysis {
   };
   worker.onmessageerror = () => stop(new Error("Invalid PDF analysis response"));
 
-  function request<T extends boolean | PaperAnalysis | undefined>(
+  function request<T extends boolean | PaperAnalysis | PageData | undefined>(
     task: AnalysisTask,
     transfer: Transferable[] = [],
   ): Promise<T> {
@@ -65,6 +66,7 @@ export function createWorkerPdfAnalysis(signal: AbortSignal): PdfAnalysis {
     visuals: (number, geometry) =>
       request<undefined>({ type: "visuals", number, geometry }, [geometry.buffer])
         .then(() => {}),
+    preview: (number) => request<PageData>({ type: "preview", number }),
     finish: () => request<PaperAnalysis>({ type: "finish" }),
     dispose: () => stop(new DOMException("PDF analysis finished", "AbortError")),
   };

@@ -15,14 +15,14 @@ type Probe = {
 };
 type ProbeWindow = Window & { lumenAnalysisProbe: Probe[] };
 
-async function observeAnalysis(page: Page, holdFirst = false) {
+async function observeAnalysis(page: Page, holdFirst = false, holdAfterFirst = false) {
   await page.route("**/api/codex/status", (route) => route.fulfill({
     json: { installed: true, authenticated: true, message: "Test" },
   }));
   await page.route("**/api/codex/models", (route) => route.fulfill({
     json: { models: [], source: "test" },
   }));
-  await page.addInitScript(({ holdFirst }) => {
+  await page.addInitScript(({ holdFirst, holdAfterFirst }) => {
     localStorage.clear();
     const state = window as unknown as ProbeWindow;
     state.lumenAnalysisProbe = [];
@@ -42,7 +42,7 @@ async function observeAnalysis(page: Page, holdFirst = false) {
           if (data.id === -1) { probe.busy = true; return; }
           if (data.id === -2) { probe.done = true; return; }
           probe.replies.push(data.id);
-          if ("result" in data && typeof data.result === "object") probe.result = data.result;
+          if ("result" in data && typeof data.result === "object" && data.result && "pages" in data.result) probe.result = data.result;
         });
       }
 
@@ -52,6 +52,7 @@ async function observeAnalysis(page: Page, holdFirst = false) {
           number: message.type === "page" ? message.input.number : message.type === "visuals" ? message.number : undefined,
         });
         // Keep requests pending to exercise switching/error handling mid-analysis.
+        if (holdAfterFirst && this.probe && message.type === "page" && message.input.number > 1) return;
         if (holdFirst && this.probe && this.probe === state.lumenAnalysisProbe[0]) return;
         if (Array.isArray(transferOrOptions)) super.postMessage(message, transferOrOptions);
         else super.postMessage(message, transferOrOptions);
@@ -62,7 +63,7 @@ async function observeAnalysis(page: Page, holdFirst = false) {
         super.terminate();
       }
     };
-  }, { holdFirst });
+  }, { holdFirst, holdAfterFirst });
 }
 
 test("the real analysis worker preserves every page's text, layout, crops and translation body", async ({ page }) => {
@@ -162,4 +163,45 @@ test("a worker failure releases pending work and a new PDF can be analyzed", asy
   });
   await expect(page.getByRole("button", { name: "1페이지 번역", exact: true })).toBeEnabled();
   await expect(page.locator(".sidebar-paper p")).toHaveText("worker-recovery.pdf");
+});
+
+
+test("a completed page can be explained before whole-paper analysis is ready", async ({ page }) => {
+  await observeAnalysis(page, false, true);
+  let calls = 0;
+  await page.route("**/api/codex", route => {
+    calls++;
+    return route.fulfill({ contentType: "application/x-ndjson", body: '{"type":"answer","text":"현재 페이지의 설명입니다."}\n{"type":"done"}\n' });
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => (window as unknown as ProbeWindow).lumenAnalysisProbe[0]?.requests.some(request => request.type === "preview"));
+  await expect(page.getByRole("button", { name: "1페이지 번역", exact: true })).toBeDisabled();
+  const text = page.locator('[data-page="1"] .textLayer span').filter({ hasText: "dominant sequence transduction" }).first();
+  const box = (await text.boundingBox())!;
+  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole("toolbar", { name: "선택한 문장 작업" }).getByRole("button", { name: "쉬운 설명", exact: true }).click();
+  await expect(page.locator(".explanation-answer")).toContainText("현재 페이지의 설명");
+  expect(calls).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as ProbeWindow).lumenAnalysisProbe[0].requests.some(request => request.type === "finish"))).toBe(false);
+});
+
+test("reopening identical PDF bytes reuses persisted analysis and changed bytes invalidate it", async ({ page }) => {
+  await observeAnalysis(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "1페이지 번역", exact: true })).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => new Promise<number>(resolve => {
+    const request = indexedDB.open("lumen-reader", 2);
+    request.onsuccess = () => { const db = request.result; const count = db.transaction("analysis").objectStore("analysis").count(); count.onsuccess = () => { db.close(); resolve(count.result); }; };
+  }))).toBe(1);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "1페이지 번역", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => (window as unknown as ProbeWindow).lumenAnalysisProbe.length)).toBe(0);
+  expect(await page.evaluate(() => performance.getEntriesByName("lumen:pdf-cache-hit").length)).toBe(1);
+  await page.getByLabel("PDF 파일 선택", { exact: true }).setInputFiles({ name: "attention-is-all-you-need.pdf", mimeType: "application/pdf", buffer: await readFile("tests/fixtures/page-boundary.pdf") });
+  await expect(page.locator(".paper-page-count")).toHaveText("3페이지");
+  await expect(page.getByRole("button", { name: "1페이지 번역", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => (window as unknown as ProbeWindow).lumenAnalysisProbe.length)).toBe(1);
 });

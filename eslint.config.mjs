@@ -9,6 +9,12 @@ export default defineConfig([
     files: ["desktop/**/*.cjs", "electron-builder.config.cjs"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
+  {
+    // These imperative DOM hooks intentionally depend on stable ref objects;
+    // React Compiler is not enabled and ref.current is read only in callbacks.
+    files: ["src/components/use-pdf-navigation.ts", "src/components/use-translation-width.ts"],
+    rules: { "react-hooks/preserve-manual-memoization": "off" },
+  },
   globalIgnores([
     ".next/**",
     ".desktop/**",

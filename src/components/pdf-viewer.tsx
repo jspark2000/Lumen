@@ -1,9 +1,11 @@
 "use client";
+import type { AnswerStream } from "@/lib/answer-stream";
 import {
   documentLoadingClassName,
   primaryButtonClassName,
 } from "./reader-styles";
 import { cn } from "@/lib/utils";
+import { usePdfSearch } from "./use-pdf-search";
 
 import {
   forwardRef,
@@ -27,6 +29,7 @@ import {
   FileWarning,
   MessageCircle,
 } from "lucide-react";
+import { analysisKey, readAnalysis, saveAnalysis } from "@/lib/reader-storage";
 import { extractPaper } from "@/lib/pdf-data";
 import { createWorkerPdfAnalysis } from "@/lib/pdf-analysis-client";
 import { createNativePdfCapture } from "@/lib/native-pdf-capture";
@@ -73,6 +76,7 @@ type Props = {
   zoom: number;
   hardwareAcceleration: boolean;
   activePage: number;
+  searchQuery: string;
   regionMode: boolean;
   translatingPage?: number;
   translationOpen: boolean;
@@ -80,6 +84,7 @@ type Props = {
   translationVersions: Record<number, number>;
   translationPage: number;
   translationDraft: string;
+  answerStream: AnswerStream;
   translationError: string;
   aiBusy: boolean;
   onCancel: () => void;
@@ -105,6 +110,7 @@ const PdfPage = memo(function PdfPage({
   regionMode,
   translating,
   visible,
+  translationReady,
   pixelRatio,
   onSelection,
   onRegion,
@@ -119,6 +125,7 @@ const PdfPage = memo(function PdfPage({
   regionMode: boolean;
   translating: boolean;
   visible: boolean;
+  translationReady: boolean;
   pixelRatio: number;
   onSelection: Props["onSelection"];
   onRegion: Props["onRegion"];
@@ -294,7 +301,7 @@ const PdfPage = memo(function PdfPage({
               "[&:hover:not(:disabled)]:text-primary [&:hover:not(:disabled)]:bg-accent",
             )}
             onClick={() => onTranslate(number)}
-            disabled={!data || translating}
+            disabled={!data || !translationReady || translating}
             aria-label={`${number}페이지 번역`}
           >
             <Languages size={14} />
@@ -440,6 +447,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
     const { source, data, zoom, onLoad, onPageCount, onPageChange, onError } =
       props;
     const scrollRef = useRef<HTMLDivElement>(null);
+    usePdfSearch(scrollRef, props.searchQuery);
     const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
     const documentRef = useRef<PDFDocumentProxy | null>(null);
     const generation = useRef(0);
@@ -482,6 +490,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
       }),
       [policy.lowPower],
     );
+    const translationSources = useMemo(() => data?.pages.map(buildTranslationPageText) || [], [data]);
     const pageBottoms = useRef<number[]>([]);
     useLayoutEffect(() => {
       residentPages.current = renderPages;
@@ -553,7 +562,22 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
         analysisAbort.current = controller;
         setCount(pdf.numPages);
         callbacks.current.onPageCount(pdf.numPages);
+        const analysisStarted = performance.now();
         try {
+          let key: string | undefined;
+          try {
+            key = await analysisKey(await pdf.getData());
+            const cached = await readAnalysis(key);
+            if (generation.current !== current) return;
+            if (cached && cached.pages.length === pdf.numPages) {
+              callbacks.current.onLoad(cached);
+              performance.measure("lumen:pdf-cache-hit", { start: analysisStarted, end: performance.now() });
+              return;
+            }
+          } catch { /* Analysis remains available without browser storage. */ }
+          if (generation.current !== current) return;
+          const pages: PageData[] = Array.from({ length: pdf.numPages }, (_, i) => ({ number: i + 1, text: "", width: 612, height: 792, figures: [] }));
+          let published = 0;
           const result = await extractPaper(
             pdf,
             source.name,
@@ -562,13 +586,25 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
             {
               analysis: createWorkerPdfAnalysis(controller.signal),
               concurrency: policy.analysisConcurrency,
+              priorityPage: () => activePageRef.current,
+              onPage: (page) => {
+                if (generation.current !== current) return;
+                pages[page.number - 1] = page;
+                if (page.number === activePageRef.current || performance.now() - published > 200) {
+                  callbacks.current.onLoad({ title: source.name.replace(/\.pdf$/i, ""), pages: [...pages], outline: [], complete: false });
+                  published = performance.now();
+                }
+              },
               cleanupPage: (number) =>
                 !residentPages.current.has(number) &&
                 Math.abs(activePageRef.current - number) > PDF_PRELOAD_RADIUS,
             },
           );
-          if (result && generation.current === current)
+          if (result && generation.current === current) {
             callbacks.current.onLoad(result);
+            performance.measure("lumen:pdf-analysis", { start: analysisStarted, end: performance.now() });
+            if (key) void saveAnalysis(key, result).catch(() => {});
+          }
         } catch {
           if (generation.current === current)
             callbacks.current.onError(
@@ -810,6 +846,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
                     regionMode={props.regionMode}
                     translating={props.translatingPage === i + 1}
                     visible={renderPages.has(i + 1)}
+                    translationReady={!!data && data.complete !== false}
                     pixelRatio={canvasPixelRatio(
                       width,
                       width *
@@ -828,7 +865,8 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
                   {props.translationOpen && (
                     <TranslationPage
                       onSelection={props.onSelection}
-                      sourceText={buildTranslationPageText(data?.pages[i])}
+                      sourceText={translationSources[i]}
+                      answerStream={props.answerStream}
                       visible={renderPages.has(i + 1)}
                       number={i + 1}
                       width={width * translationRatio}
@@ -860,7 +898,7 @@ const PdfViewer = forwardRef<ViewerHandle, Props>(
                           ? props.translationError
                           : undefined
                       }
-                      disabled={!data || props.aiBusy}
+                      disabled={!data || data.complete === false || props.aiBusy}
                       onTranslate={props.onTranslate}
                       onCancel={props.onCancel}
                       onCopy={props.onCopy}

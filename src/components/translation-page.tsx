@@ -26,6 +26,8 @@ import {
 } from "@/lib/translation-visuals";
 import { DEFAULT_PAGE_LAYOUT } from "@/lib/page-layout";
 import Markdown from "./lazy-markdown";
+import { useAnswerText } from "./streaming-markdown";
+import type { AnswerStream } from "@/lib/answer-stream";
 import { Button } from "./ui/button";
 import TranslationVisual from "./translation-visual";
 import type { SelectedPassage } from "./selection-actions";
@@ -43,6 +45,7 @@ function TranslationPage({
   text,
   outdated,
   draft,
+  answerStream,
   pending,
   error,
   disabled,
@@ -70,6 +73,7 @@ function TranslationPage({
   text?: string;
   outdated: boolean;
   draft?: string;
+  answerStream?: AnswerStream;
   pending: boolean;
   error?: string;
   disabled: boolean;
@@ -92,7 +96,8 @@ function TranslationPage({
   const { content } = format;
   // Keep interrupted output visible with its error, but never save it as a
   // completed translation. A retry clears the draft before starting again.
-  const body = pending || error ? draft || text : text;
+  const live = useAnswerText(answerStream, pending, draft);
+  const body = pending || error ? live || text : text;
   const visuals = useMemo(() => translationVisuals(figures), [figures]);
   const rendered = useMemo(
     () =>

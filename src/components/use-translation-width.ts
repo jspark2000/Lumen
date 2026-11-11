@@ -30,7 +30,9 @@ export function useTranslationWidth(
   width: number,
   open: boolean,
 ) {
-  const [ratio, setRatio] = useState(1);
+  const [ratio, setRatio] = useState(() => {
+    try { return readTranslationWidth(localStorage.getItem(TRANSLATION_WIDTH_KEY)); } catch { return 1; }
+  });
   const currentWidth = useRef(width);
   const currentRatio = useRef(ratio);
   const drag = useRef<Drag | null>(null);
@@ -39,15 +41,7 @@ export function useTranslationWidth(
     currentWidth.current = width;
     currentRatio.current = ratio;
   }, [width, ratio]);
-  useEffect(() => {
-    try {
-      setRatio(
-        readTranslationWidth(localStorage.getItem(TRANSLATION_WIDTH_KEY)),
-      );
-    } catch {
-      /* Storage may be disabled. */
-    }
-  }, []);
+
 
   const paint = useCallback(
     (value: number) => {
@@ -67,7 +61,7 @@ export function useTranslationWidth(
     frame.current = null;
     const previous = drag.current;
     drag.current = null;
-    if (root.current) delete root.current.dataset.translationResizing;
+    if (root.current) root.current.removeAttribute("data-translation-resizing");
     if (previous?.handle.hasPointerCapture(previous.pointer))
       previous.handle.releasePointerCapture(previous.pointer);
     return previous;
@@ -131,7 +125,7 @@ export function useTranslationWidth(
         next: currentRatio.current,
       };
       event.currentTarget.setPointerCapture(event.pointerId);
-      if (root.current) root.current.dataset.translationResizing = "true";
+      if (root.current) root.current.setAttribute("data-translation-resizing", "true");
     },
     [root, cancel],
   );

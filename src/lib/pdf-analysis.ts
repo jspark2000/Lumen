@@ -394,6 +394,7 @@ export function createInlinePdfAnalysis(
   return {
     page: async (input) => session.page(input),
     visuals: async (number, geometry) => session.visuals(number, geometry),
+    preview: async (number) => session.getPage(number).data,
     finish: async () => session.finish(),
     dispose: () => session.dispose(),
   };

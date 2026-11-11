@@ -23,10 +23,16 @@ export const paperEvidenceTool = {
   inputSchema: z.toJSONSchema(requestSchema),
 };
 
+const sources = new WeakMap<PaperData, AIRequest["retrievalSource"]>();
+const indexedSources = new WeakMap<NonNullable<AIRequest["retrievalSource"]>, PaperData>();
+
 export function localRetrievalSource(data: PaperData): AIRequest["retrievalSource"] {
+  if (sources.has(data)) return sources.get(data);
   const candidate = { pages: data.pages.map(({ number, text }) => ({ number, text })), outline: data.outline };
   const parsed = retrievalSourceSchema.safeParse(candidate);
-  return parsed.success ? parsed.data : undefined;
+  const source = parsed.success ? parsed.data : undefined;
+  sources.set(data, source);
+  return source;
 }
 
 export function buildInitialRetrievalContext(data: PaperData, page: number, question: string, history: AIRequest["history"] = []) {
@@ -42,8 +48,11 @@ export function buildInitialRetrievalContext(data: PaperData, page: number, ques
 }
 
 export function createPaperRetrieval(source: NonNullable<AIRequest["retrievalSource"]>, initialContext: string, title = "") {
-  const data: PaperData = { title, outline: source.outline,
-    pages: source.pages.map((page) => ({ ...page, width: 0, height: 0, figures: [] })) };
+  let data = indexedSources.get(source);
+  if (!data) {
+    data = { title, outline: source.outline, pages: source.pages.map((page) => ({ ...page, width: 0, height: 0, figures: [] })) };
+    indexedSources.set(source, data);
+  }
   const chunks = paperChunks(data);
   const seen = new Set(chunks.filter((chunk) => initialContext.includes(chunk.text)).map((chunk) => chunk.id));
   const initialTokens = estimateTextTokens(initialContext);

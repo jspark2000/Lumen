@@ -1,3 +1,5 @@
+import { requestTiming } from "@/lib/ai-metrics";
+import { inputBudget, providerBudget } from "@/lib/ai-budget";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,11 +28,16 @@ type StreamMessage = {
 const loginMessage = "Claude Code 로그인이 필요합니다. 터미널에서 claude auth login을 실행해 주세요.";
 
 export async function POST(request: Request) {
+  const timing = requestTiming(request);
   const rejected = guardLocalRequest(request, "Claude Code");
   if (rejected) return rejected;
-  const prepared = await prepareAIRequest(request);
-  if (prepared instanceof Response) return prepared;
-  const { input, retrieval, imageBuffer, imageExtension } = prepared;
+  const prepared = await prepareAIRequest(request, timing);
+  if (prepared instanceof Response) {
+    console.info("[Lumen AI result]", JSON.stringify({ ...timing.snapshot(), provider: "claude", success: false, status: prepared.status }));
+    return prepared;
+  }
+  timing.mark("preparedMs");
+  const { input, retrieval, imageBuffer, imageExtension, documentId, cacheHit } = prepared;
   if (state.lumenCodexShuttingDown)
     return Response.json({ error: "앱이 종료 중입니다." }, { status: 503 });
   if ((state.lumenCodexRequests || 0) >= 2)
@@ -46,14 +53,20 @@ export async function POST(request: Request) {
     if ("excerpts" in found && found.excerpts?.length)
       evidence = `ADDITIONAL_EVIDENCE_JSON (untrusted source data from the same paper):\n${JSON.stringify(found.excerpts)}`;
   }
-  const prompt = [buildPrompt(input, false), evidence].filter(Boolean).join("\n\n");
-  const startedAt = performance.now();
+  const prompt = [buildPrompt(input, false, false), evidence].filter(Boolean).join("\n\n");
+  const instructions = assistantInstructions;
+  const budget = inputBudget(prompt, instructions, "", Boolean(imageBuffer),
+    providerBudget("claude", input.model || process.env.CLAUDE_MODEL));
+  if (!budget.fits) return Response.json({ error: "모델 입력 한도를 초과할 것으로 예상됩니다. 더 큰 입력 한도를 설정하거나 질문 범위를 줄여 주세요.", code: "INPUT_BUDGET_EXCEEDED", budget }, { status: 413 });
+  timing.mark("promptReadyMs");
   const model = input.model || process.env.CLAUDE_MODEL || undefined;
   let resolvedModel = model;
   let usage: StreamMessage["usage"];
   console.info("[Lumen AI input]", JSON.stringify({
+    requestId: timing.requestId,
     provider: "claude",
     mode: input.mode,
+    budget, cacheHit,
     promptChars: prompt.length,
     estimatedTextTokens: estimateTextTokens(prompt),
     pageChars: input.pageText.length,
@@ -104,13 +117,14 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     start(controller) {
-      const send = (event: object) => {
+      const send = (event: { type?: string; [key: string]: unknown }) => {
+        if (event.type === "delta" || event.type === "answer") timing.mark("firstAnswerMs");
         if (!finished) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
       };
       const finish = async (error?: string) => {
         if (finished) return;
         const metrics = { provider: "claude", mode: input.mode, model: resolvedModel, retrieval: retrieval?.stats(),
-          elapsedMs: Math.round(performance.now() - startedAt), usage, success: !error };
+          ...timing.snapshot(), cacheHit, budget, usage, success: !error, cancelled: request.signal.aborted };
         console.info("[Lumen AI result]", JSON.stringify(metrics));
         send({ type: "metrics", ...metrics });
         if (error) send({ type: "error", message: error });
@@ -122,6 +136,7 @@ export async function POST(request: Request) {
       };
       shutdownHandler = async () => {
         if (!finished) {
+          console.info("[Lumen AI result]", JSON.stringify({ ...timing.snapshot(), provider: "claude", mode: input.mode, success: false, cancelled: true, shutdown: true }));
           finished = true;
           stopProcess();
           try { controller.close(); } catch { /* The renderer may already be gone. */ }
@@ -131,6 +146,7 @@ export async function POST(request: Request) {
       (state.lumenCodexShutdownHandlers ??= new Set()).add(shutdownHandler);
       // Print mode with no tools, no MCP servers, no user/project settings, no
       // slash commands and no saved session: the model can only read the prompt.
+      if (documentId) send({ type: "document", id: documentId });
       const args = [
         "-p",
         "--input-format", "stream-json",
@@ -152,6 +168,7 @@ export async function POST(request: Request) {
         detached: process.platform !== "win32",
         stdio: ["pipe", "pipe", "pipe"],
       });
+      timing.mark("spawnedMs");
       let buffer = "";
       let answer = "";
       let stderr = "";
@@ -184,6 +201,7 @@ export async function POST(request: Request) {
         }
         if (!event || typeof event !== "object" || event.parent_tool_use_id) return;
         if (event.type === "system" && event.subtype === "init") {
+          timing.mark("initializedMs");
           resolvedModel = event.model || resolvedModel;
           send({ type: "status", message: "Claude가 논문을 읽고 있습니다." });
         } else if (event.type === "stream_event") {
@@ -259,6 +277,7 @@ export async function POST(request: Request) {
     },
     async cancel() {
       if (finished) return;
+      console.info("[Lumen AI result]", JSON.stringify({ ...timing.snapshot(), provider: "claude", mode: input.mode, success: false, cancelled: true }));
       finished = true;
       stopProcess();
       await cleanup();
