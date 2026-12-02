@@ -52,7 +52,7 @@ export async function writeReaderSession(id: string, changes: Record<string, unk
   });
 }
 
-export const PDF_ANALYSIS_VERSION = 2;
+export const PDF_ANALYSIS_VERSION = 3;
 export async function analysisKey(bytes: Uint8Array) {
   const hash = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
   return `${PDF_ANALYSIS_VERSION}:${Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("")}`;

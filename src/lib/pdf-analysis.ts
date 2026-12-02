@@ -5,7 +5,7 @@ import { extractTranslationBodies } from "./translation-source";
 import { detectVisualBounds, drawingBoxes } from "./visual-bounds";
 import { matchVisualCaption } from "./pdf-captions";
 import { detectPageEquations } from "./pdf-equations";
-import type { Figure, OutlineItem, PageData } from "./types";
+import type { Figure, OutlineItem, PageData, Rect } from "./types";
 import type { PdfAnalysis } from "./pdf-analysis-protocol";
 
 export type PageViewport = {
@@ -25,6 +25,8 @@ export type PageAnalysis = {
   lines: PageTextBox[];
 };
 type AnalyzedPage = PageAnalysis & {
+  detachedCaptions?: Figure[];
+  illustration?: Rect;
   boxes: PageTextBox[];
   viewport: PageViewport;
 };
@@ -246,7 +248,9 @@ export class PdfAnalysisSession {
     this.extracted.set(input.number, page);
     const hasFigures = page.data.figures.length > 0;
     if (!hasFigures) page.boxes = [];
-    return hasFigures;
+    // Illustration plates may place their legend on the preceding or following
+    // page. Only inspect uncaptioned pages with little running prose.
+    return hasFigures || page.lines.filter(line => line.text.length > 55).length <= 16;
   }
 
   visuals(number: number, geometry: Float64Array): undefined {
@@ -255,6 +259,27 @@ export class PdfAnalysisSession {
     const { viewport } = page;
     const figures = page.data.figures;
     const graphics = drawingBoxes(viewport, geometry);
+    if (!figures.length) {
+      const { width, height } = viewport;
+      const marks = graphics.filter(b => b.top > height * 0.05 && b.bottom < height * 0.95 &&
+        b.right > b.left && b.bottom - b.top > 2);
+      if (marks.length) {
+        const { left, right, top, bottom } = marks.reduce((a, b) => ({
+          left: Math.min(a.left, b.left), right: Math.max(a.right, b.right),
+          top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom),
+        }));
+        if (bottom - top > height * 0.48 && right - left > width * 0.4) {
+          const labels = page.lines.filter(l => l.text.length < 55 && l.y > 0.05 &&
+            l.y + l.height < 0.95 && l.y * height >= top - 18 && l.y * height <= bottom + 12);
+          const x = Math.max(0, Math.min(left / width, ...labels.map(l => l.x)) - 0.01);
+          const y = Math.max(0, Math.min(top / height, ...labels.map(l => l.y)) - 0.01);
+          page.illustration = { x, y,
+            width: Math.min(1, Math.max(right / width, ...labels.map(l => l.x + l.width)) + 0.01) - x,
+            height: Math.min(1, Math.max(bottom / height, ...labels.map(l => l.y + l.height)) + 0.01) - y };
+        }
+      }
+      return;
+    }
     // A table's first rule/background is a stronger caption boundary than the
     // text extraction order: column headings must never become caption prose.
     for (const figure of figures) {
@@ -333,6 +358,9 @@ export class PdfAnalysisSession {
       if (!previous || distance(figure) < distance(previous))
         selected.set(figure.label, figure);
     }
+    page.detachedCaptions = figures.filter(f => f.kind === "figure" && !selected.has(f.label) &&
+      /^(?:Extended Data )?Fig(?:ure)?\.?\s*\d+\s*[|｜]/i.test(f.caption) &&
+      (f.y < 0.15 || f.y > 0.65));
     page.data.figures = [...selected.values()];
     page.data.layout = inferPageLayout(
       page.boxes,
@@ -359,6 +387,16 @@ export class PdfAnalysisSession {
     const extracted = [...this.extracted.values()].sort(
       (a, b) => a.data.number - b.data.number,
     );
+    for (const page of extracted) {
+      for (const caption of page.detachedCaptions ?? []) {
+        const neighbor = this.extracted.get(page.data.number + (caption.y < 0.15 ? -1 : 1));
+        if (!neighbor?.illustration || neighbor.data.figures.length) continue;
+        const rect = neighbor.illustration;
+        neighbor.data.figures.push({ ...caption, page: neighbor.data.number, rect, y: rect.y, captionRect: undefined });
+        neighbor.data.equations = detectPageEquations(neighbor.data.number, neighbor.viewport,
+          neighbor.lines, neighbor.data.layout!, [rect]);
+      }
+    }
     const pages = extracted.map((page) => page.data);
     const bodies = extractTranslationBodies(
       extracted.map((page) => ({

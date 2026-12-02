@@ -72,6 +72,16 @@ export function detectPageEquations(
   // norms, and subsequent aligned rows need not contain an equals sign.
   const candidates = numberedBlocks.filter(block => {
     block.items = block.items.filter(b=>!/^(then|where|and|or|with|for)[.,:]?$/i.test(b.text.trim()));
+    // Tall brackets can touch the paragraph above a numbered display.
+    // Trim prose outside the formula only when a detached right-hand tag
+    // anchors it and a separate line supplies the mathematical operator.
+    const tag = block.items.find(b => /^\([A-Z]?\d+(?:\.\d+)*[a-z]?\)$/i.test(b.text.trim()));
+    const math = block.items.filter(b => operators.test(b.text) && words(b.text) < 4);
+    if (tag && math.some(b => b.x + b.width <= tag.x)) {
+      const top = Math.min(tag.y, ...math.map(b => b.y));
+      const bottom = Math.max(tag.y + tag.height, ...math.map(b => b.y + b.height));
+      block.items = block.items.filter(b => words(b.text) < 4 || (b.y < bottom && b.y + b.height > top));
+    }
     if (!block.items.length) return false;
     block.top = Math.min(...block.items.map(b=>b.y));
     block.bottom = Math.max(...block.items.map(b=>b.y+b.height));

@@ -577,3 +577,20 @@ test("clipping preserves visible zero-height table rules", async () => {
     [42, 212, 358, 288],
   );
 });
+
+test("a plate keeps its picture page when the legend is on the next page", () => {
+  const session = new PdfAnalysisSession();
+  session.page({ number: 1, viewport, items: [] });
+  session.visuals(1, new Float64Array([3, 60, 70, 530, 650, 0, 0]));
+  session.page({ number: 2, viewport, items: [{
+    str: "Fig. 3 | Evaluation results", dir: "ltr", transform: [10, 0, 0, 10, 45, 65],
+    width: 160, height: 10, fontName: "test", hasEOL: true,
+  }] });
+  session.visuals(2, new Float64Array());
+  const [plate, legend] = session.finish().pages;
+  assert.equal(plate.figures[0]?.label, "Figure 3");
+  assert.equal(plate.figures[0]?.page, 1);
+  assert.ok(plate.figures[0]?.rect);
+  assert.equal(plate.figures[0]?.captionRect, undefined);
+  assert.deepEqual(legend.figures, []);
+});

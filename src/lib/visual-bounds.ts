@@ -138,6 +138,20 @@ export function detectVisualBounds(
   lines: PageTextBox[] = [],
   graphics = drawingBoxes(viewport, geometry),
 ): Map<string, Rect> {
+  // Some PDF generators stroke each table cell separately. Reassemble
+  // touching collinear rules before applying the minimum table width.
+  const segments = graphics.filter(b => b.bottom - b.top < 0.5 && b.right - b.left > 4)
+    .sort((a, b) => a.top - b.top || a.left - b.left);
+  const rules: Box[] = [];
+  for (const segment of segments) {
+    const last = rules.at(-1);
+    if (last && Math.abs(last.top - segment.top) < 0.1 &&
+      segment.left >= last.left && Math.abs(segment.left - last.right) < 1) {
+      rules[rules.length - 1] = union(last, segment);
+    } else rules.push(segment);
+  }
+  const originalSegments = new Set(segments);
+  const tableGraphics = [...graphics, ...rules.filter(rule => !originalSegments.has(rule))];
   const results = new Map<string, Rect>();
   const captions = figures.map((f) =>
     fromRect(f.captionRect || { x: 0, y: f.y, width: 1, height: 0 }, viewport),
@@ -207,7 +221,7 @@ export function detectVisualBounds(
     );
     // Captions on the same row identify separate columns, not panels of one visual.
     const peers = others.filter(
-      (c) => Math.abs(c.top - caption.top) < 20 && overlapX(c, caption) <= 0,
+      (c) => Math.abs(c.top - caption.top) < 20 && overlapY(c, caption) > 0 && overlapX(c, caption) <= 0,
     );
     const laneLeft = Math.max(
       0,
@@ -257,7 +271,7 @@ export function detectVisualBounds(
           overlapX(b, c) > 0 &&
           verticalDistance(b, c) < verticalDistance(b, caption),
       );
-    const eligible = graphics
+    const eligible = (table ? tableGraphics : graphics)
       .filter((b) => !inTable(b) && !belongsToFigure(b))
       .map((b) =>
         table &&
