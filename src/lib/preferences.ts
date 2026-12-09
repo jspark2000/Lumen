@@ -16,6 +16,7 @@ export const AI_PROVIDERS = {
 export type AIProvider = keyof typeof AI_PROVIDERS;
 export type ReaderPreferences = {
   aiProvider: AIProvider;
+  codexFastMode: boolean;
   accent: string;
   fonts: Record<FontGroup, number>;
   reasoning: ReasoningEffort | "";
@@ -28,6 +29,7 @@ export type ReaderPreferences = {
 };
 export const DEFAULT_PREFERENCES: ReaderPreferences = {
   aiProvider: "codex",
+  codexFastMode: false,
   accent: "#62666e",
   fonts: {
     menu: 12,
@@ -70,12 +72,14 @@ export function getAISettings(
   model: string,
   preferences: ReaderPreferences,
   translation = false,
-): Pick<AIRequest, "model" | "reasoning"> {
+): Pick<AIRequest, "model" | "reasoning" | "fastMode"> {
   // An independent translation model uses its own configured default effort,
   // never the chat model's potentially incompatible reasoning override.
   const translationModel = translationModelOf(preferences);
-  if (translation && translationModel) return { model: translationModel };
+  const speed = preferences.aiProvider === "codex" && preferences.codexFastMode ? { fastMode: true } : {};
+  if (translation && translationModel) return { model: translationModel, ...speed };
   return {
+    ...speed,
     ...(model ? { model } : {}),
     ...(preferences.reasoning ? { reasoning: preferences.reasoning } : {}),
   };
@@ -87,6 +91,7 @@ export function readPreferences(value: unknown): ReaderPreferences {
   };
   if (!value || typeof value !== "object") return result;
   const saved = value as Partial<ReaderPreferences>;
+  result.codexFastMode = saved.codexFastMode === true;
   if (typeof saved.accent === "string" && /^#[a-f\d]{6}$/i.test(saved.accent))
     result.accent = saved.accent;
   if (saved.reasoning && REASONING_EFFORTS.includes(saved.reasoning))

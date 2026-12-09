@@ -2943,6 +2943,16 @@ function Workspace({
                   setPreferences((previous) => ({ ...previous, reasoning }))
                 }
               />
+              {preferences.aiProvider === "codex" && (
+                <label className="my-3 flex items-center gap-2 text-[12px]">
+                  <input type="checkbox" checked={preferences.codexFastMode}
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
+                      setPreferences(previous => ({ ...previous, codexFastMode: checked }));
+                    }} />
+                  Fast mode 사용
+                </label>
+              )}
               <TranslationModelControl
                 provider={ai.label}
                 model={translationModelOf(preferences)}

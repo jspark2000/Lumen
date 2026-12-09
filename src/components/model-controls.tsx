@@ -1,4 +1,5 @@
 "use client";
+import { selectedModel } from "@/lib/agy-models";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import type { CodexModel, ReasoningEffort } from "@/lib/types";
@@ -21,10 +22,11 @@ export default function ModelControls({
   provider?: string;
 }) {
   const [custom, setCustom] = useState(false);
-  const selected = models.find((item) => item.id === model);
+  const selected = selectedModel(models, model);
   const efforts = selected?.efforts.length
     ? selected.efforts
     : REASONING_EFFORTS;
+  const savedEffort = selected?.efforts.find(e => selected.variants?.[e] === model);
   const prefix = compact ? "채팅" : "설정";
   return (
     <div
@@ -48,7 +50,7 @@ export default function ModelControls({
         {!compact && <span>{provider} 모델</span>}
         <select
           aria-label={`${prefix} ${provider} 모델`}
-          value={custom || (model && !selected) ? "__custom__" : model}
+          value={custom || (model && !selected) ? "__custom__" : selected?.id ?? model}
           onChange={(event) => {
             if (event.target.value === "__custom__") {
               setCustom(true);
@@ -74,10 +76,11 @@ export default function ModelControls({
         {!compact && <span>Reasoning 강도</span>}
         <select
           aria-label={`${prefix} reasoning 강도`}
-          value={reasoning}
-          onChange={(event) =>
-            onReasoning(event.target.value as ReasoningEffort | "")
-          }
+          value={reasoning || savedEffort || ""}
+          onChange={(event) => {
+            if (savedEffort && selected) onModel(selected.id);
+            onReasoning(event.target.value as ReasoningEffort | "");
+          }}
         >
           <option value="">모델 기본값</option>
           {efforts.map((e) => (

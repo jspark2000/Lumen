@@ -76,6 +76,7 @@ const schema = z
       .string()
       .regex(/^[a-zA-Z0-9._:/-]{1,100}$/)
       .optional(),
+    fastMode: z.boolean().optional(),
     reasoning: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
   })
   .strict()

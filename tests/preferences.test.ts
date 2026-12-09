@@ -84,3 +84,11 @@ test("detached windows are opt-in and accept only stored booleans", () => {
   for (const detachedWindows of [undefined, false, "true", 1, null, {}])
     assert.equal(readPreferences({ detachedWindows }).detachedWindows, false);
 });
+
+test("Codex fast mode is opt-in, including for an independent translation model", () => {
+  assert.equal(readPreferences({codexFastMode:"true"}).codexFastMode, false);
+  const prefs = readPreferences({codexFastMode:true, translationModel:"translation"});
+  assert.deepEqual(getAISettings("", prefs, true), {model:"translation", fastMode:true});
+  for (const aiProvider of ["agy", "claude"] as const)
+    assert.equal(getAISettings("", {...prefs, aiProvider}).fastMode, undefined);
+});

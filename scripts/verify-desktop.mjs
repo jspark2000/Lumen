@@ -164,6 +164,17 @@ try {
   await page.getByRole("button", { name: "확대", exact: true }).click();
   await expect(page.getByRole("button", { name: "110%", exact: true })).toBeVisible();
   await openSettings();
+  const fastMode = page.getByRole("checkbox", { name: "Fast mode 사용" });
+  await expect(fastMode).not.toBeChecked();
+  await fastMode.check();
+  const provider = page.getByLabel("AI 제공자", { exact: true });
+  await page.route("**/api/agy/status", route => route.fulfill({ json: { installed: true, authenticated: true } }));
+  await page.route("**/api/agy/models", route => route.fulfill({ json: { models: [] } }));
+  await provider.selectOption("agy");
+  await expect(fastMode).toHaveCount(0);
+  await provider.selectOption("codex");
+  await expect(fastMode).toBeChecked();
+  await fastMode.uncheck();
   await expect(hardwareSwitch).toHaveAttribute("aria-checked", "false");
   await expect(hardwareSwitch).toHaveText("OFF");
   for (const enabled of [true, false, true]) {

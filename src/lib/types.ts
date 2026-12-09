@@ -90,12 +90,14 @@ export type AIRequest = {
   history?: { role: "user" | "assistant"; text: string }[];
   model?: string;
   reasoning?: ReasoningEffort;
+  fastMode?: boolean;
 };
 export type ReasoningEffort = "low" | "medium" | "high" | "xhigh" | "max";
 export type CodexModel = {
   id: string;
   name: string;
   efforts: ReasoningEffort[];
+  variants?: Partial<Record<ReasoningEffort, string>>;
 };
 export type CodexStatus = {
   installed: boolean;

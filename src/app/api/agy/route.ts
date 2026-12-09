@@ -108,7 +108,11 @@ export async function POST(request: Request) {
         } else if (msg.id === 2) {
           sessionId = msg.result?.sessionId;
           if (!sessionId) throw new Error("missing session");
-          if (model) call(3, "session/set_model", {sessionId, modelId:model});
+          const modelOption = msg.result.configOptions?.find((option: {id: string}) => option.id === "model");
+          const exactModel = msg.result.models?.availableModels?.some((entry: {modelId: string}) => entry.modelId === model);
+          if (model && !exactModel && modelOption?.options?.some((option: {value: string}) => option.value === model))
+            call(3, "session/set_config_option", {sessionId, configId:"model", value:model});
+          else if (model) call(3, "session/set_model", {sessionId, modelId:model});
           else configureEffort();
         } else if (msg.id === 3) configureEffort();
         else if (msg.id === 4) ask();

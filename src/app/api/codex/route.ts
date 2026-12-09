@@ -283,6 +283,7 @@ export async function POST(request: Request) {
               params: {
                 model,
                 cwd: directory,
+                serviceTier: input.fastMode ? "fast" : "default",
                 approvalPolicy: "never",
                 sandbox: "read-only",
                 ephemeral: true,

@@ -1,4 +1,5 @@
 "use client";
+import { selectedModel } from "@/lib/agy-models";
 import { cn } from "@/lib/utils";
 
 import { useState } from "react";
@@ -16,7 +17,7 @@ export default function TranslationModelControl({
   provider?: string;
 }) {
   const [custom, setCustom] = useState(false);
-  const selected = models.some((item) => item.id === model);
+  const selected = selectedModel(models, model);
   const showCustom = custom || (!!model && !selected);
   return (
     <div
@@ -33,7 +34,7 @@ export default function TranslationModelControl({
         <span>번역 모델</span>
         <select
           aria-label={`번역 ${provider} 모델`}
-          value={showCustom ? "__custom__" : model}
+          value={showCustom ? "__custom__" : selected?.id ?? model}
           onChange={(event) => {
             if (event.target.value === "__custom__") {
               setCustom(true);
