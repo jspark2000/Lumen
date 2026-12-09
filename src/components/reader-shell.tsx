@@ -2950,7 +2950,7 @@ function Workspace({
                 onModel={(translationModel) =>
                   setPreferences((previous) => ({
                     ...previous,
-                    [previous.aiProvider === "claude"
+                    [previous.aiProvider === "agy" ? "agyTranslationModel" : previous.aiProvider === "claude"
                       ? "claudeTranslationModel"
                       : "translationModel"]: translationModel,
                   }))

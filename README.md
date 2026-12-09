@@ -1,6 +1,6 @@
 # Lumen
 
-논문 PDF를 읽으며 질문, 설명, 한국어 번역, 노트를 함께 사용할 수 있는 로컬 리더입니다. Next.js 기반 브라우저 버전과 Apple Silicon 전용 macOS 앱을 제공합니다. AI 기능은 같은 컴퓨터에 설치된 Codex CLI 또는 Claude Code CLI와 연결합니다.
+논문 PDF를 읽으며 질문, 설명, 한국어 번역, 노트를 함께 사용할 수 있는 로컬 리더입니다. Next.js 기반 브라우저 버전과 Apple Silicon 전용 macOS 앱을 제공합니다. AI 기능은 같은 컴퓨터에 설치된 Codex CLI, Claude Code CLI 또는 Antigravity CLI(agy)와 연결합니다.
 
 ## 주요 기능
 
@@ -11,7 +11,7 @@
 - 답변과 직접 작성한 노트 저장, Markdown 내보내기
 - Zotero 개인·그룹 라이브러리와 컬렉션별 논문 조회
 - Mendeley 서지 목록·폴더 조회와 첨부 PDF 열기
-- AI 제공자 선택: 로컬 Codex 또는 로컬 Claude Code
+- AI 제공자 선택: Codex, Claude Code, Google Antigravity
 - 라이트·다크 테마, 강조 색상·글자 크기·모델 설정, 모바일 화면
 
 ## 브라우저에서 실행
@@ -56,7 +56,7 @@ npm run desktop:build
 | 설치 이미지 | `dist/Lumen-0.1.0-mac-arm64.dmg` |
 | 압축 파일 | `dist/Lumen-0.1.0-mac-arm64.zip` |
 
-`.app`을 직접 열거나 DMG에서 응용 프로그램 폴더로 옮겨 실행합니다. 앱에는 Node 런타임이 포함되어 있어 실행할 때 Node.js를 별도로 설치할 필요가 없습니다. AI 기능에는 Codex CLI 설치·로그인이, Zotero 연동에는 Zotero Desktop이 필요합니다.
+`.app`을 직접 열거나 DMG에서 응용 프로그램 폴더로 옮겨 실행합니다. 앱에는 Node 런타임이 포함되어 있어 실행할 때 Node.js를 별도로 설치할 필요가 없습니다. AI 기능에는 선택한 CLI의 설치·로그인이, Zotero 연동에는 Zotero Desktop이 필요합니다.
 
 앱 데이터는 `~/Library/Application Support/Lumen`에 저장하며 일반 브라우저의 기록과 별개입니다. 앱 서버는 `127.0.0.1:43119`에서 실행되고 앱 종료 시 함께 종료됩니다. `.env*` 파일과 로그인 정보는 빌드에 포함하지 않습니다.
 
@@ -108,6 +108,12 @@ Mendeley는 Zotero와 달리 로컬 API가 없어 Mendeley 계정에 로그인(O
 제목·저자·연도·학술지로 검색하고 폴더별로 볼 수 있으며, PDF가 첨부된 서지는 눌러서 바로 엽니다. 연동은 **읽기 전용**이고 Lumen의 노트와 답변은 Mendeley로 전송하지 않습니다. Mendeley가 제공하는 권한 범위가 `all` 하나뿐이라 로그인 화면에는 전체 접근으로 표시되지만 Lumen은 조회 요청만 보냅니다.
 
 ID·Secret과 로그인 토큰은 서버가 실행되는 컴퓨터의 `~/.lumen/mendeley.json`(소유자만 읽기 가능, `LUMEN_DATA_DIR`로 위치 변경)에 저장하며 브라우저로 보내지 않습니다. 서지 목록은 최근 수정한 5,000건까지 불러와 2분간 메모리에 보관하고 새로고침으로 갱신합니다. PDF는 열 때마다 Mendeley에서 내려받으며 크기 제한은 100MB입니다.
+
+## Google Antigravity 설정
+
+[Antigravity CLI](https://antigravity.google/docs/cli/)를 설치하고 터미널에서 `agy`로 로그인한 뒤 **설정 → AI 실행 설정 → AI 제공자 → Google Antigravity (agy)**를 선택합니다. 모델 목록은 `agy models`에서 읽습니다. 채팅 모델과 번역 모델을 별도로 지정할 수 있습니다.
+
+질문, 요약, 번역, 그림·표·수식 설명에 필요한 본문과 캡처 이미지는 로컬 `agy acp`를 통해 Antigravity 서비스로 전달됩니다. ACP 이미지 입력과 모델 선택을 지원하는 CLI가 필요합니다. 실행 파일 경로는 `AGY_BIN`, 기본 모델은 `AGY_MODEL`, 요청 제한 시간은 `AGY_TIMEOUT_MS`(기본 180000)로 지정할 수 있습니다.
 
 ## Claude Code 설정
 

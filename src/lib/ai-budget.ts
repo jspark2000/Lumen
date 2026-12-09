@@ -10,7 +10,7 @@ export function inputBudget(prompt: string, instructions: string, tools: string,
     fits: estimatedInput + reserve <= limit };
 }
 
-export function providerBudget(provider: "codex" | "claude", model: string | undefined) {
+export function providerBudget(provider: "codex" | "claude" | "agy", model: string | undefined) {
   let limits: Record<string, unknown> = {};
   try { limits = JSON.parse(process.env.LUMEN_MODEL_CONTEXT_LIMITS || "{}"); } catch {}
   const override = limits[`${provider}:${model || "default"}`];

@@ -10,6 +10,7 @@ export const FONT_GROUPS = [
 export type FontGroup = (typeof FONT_GROUPS)[number]["id"];
 export const AI_PROVIDERS = {
   codex: { name: "Codex", label: "Codex", cli: "codex", api: "/api/codex", install: "npm install -g @openai/codex", login: "codex login", modelKey: "lumen-model" },
+  agy: { name: "Google Antigravity (agy)", label: "Antigravity", cli: "agy", api: "/api/agy", install: "Antigravity CLI 설치", login: "agy", modelKey: "lumen-model-agy" },
   claude: { name: "Claude Code", label: "Claude", cli: "claude", api: "/api/claude", install: "npm install -g @anthropic-ai/claude-code", login: "claude auth login", modelKey: "lumen-model-claude" },
 } as const;
 export type AIProvider = keyof typeof AI_PROVIDERS;
@@ -20,6 +21,7 @@ export type ReaderPreferences = {
   reasoning: ReasoningEffort | "";
   translationModel: string;
   // Kept apart so switching providers never sends one provider's model to the other.
+  agyTranslationModel: string;
   claudeTranslationModel: string;
   pdfHardwareAcceleration: boolean;
   detachedWindows: boolean;
@@ -37,6 +39,7 @@ export const DEFAULT_PREFERENCES: ReaderPreferences = {
   },
   reasoning: "",
   translationModel: "",
+  agyTranslationModel: "",
   claudeTranslationModel: "",
   pdfHardwareAcceleration: false,
   detachedWindows: false,
@@ -58,6 +61,7 @@ export function isValidModel(model: unknown): model is string {
   );
 }
 export function translationModelOf(preferences: ReaderPreferences) {
+  if (preferences.aiProvider === "agy") return preferences.agyTranslationModel;
   return preferences.aiProvider === "claude"
     ? preferences.claudeTranslationModel
     : preferences.translationModel;
@@ -91,7 +95,8 @@ export function readPreferences(value: unknown): ReaderPreferences {
     result.translationModel = saved.translationModel;
   if (isValidModel(saved.claudeTranslationModel))
     result.claudeTranslationModel = saved.claudeTranslationModel;
-  if (saved.aiProvider === "claude" || saved.aiProvider === "codex")
+  if (isValidModel(saved.agyTranslationModel)) result.agyTranslationModel = saved.agyTranslationModel;
+  if (saved.aiProvider === "agy" || saved.aiProvider === "claude" || saved.aiProvider === "codex")
     result.aiProvider = saved.aiProvider;
   if (typeof saved.pdfHardwareAcceleration === "boolean")
     result.pdfHardwareAcceleration = saved.pdfHardwareAcceleration;
